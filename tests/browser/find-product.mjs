@@ -1,3 +1,4 @@
+import { revealOption } from './room-section.mjs';
 // Run against the unseeded standalone release. Exercise the same
 // controls that are exposed to visitors, including a real downloaded PNG.
 import { launchBrowser } from './launch.mjs';
@@ -36,8 +37,8 @@ try {
   const current = () => p.evaluate(() => JSON.parse(localStorage.getItem('hus120.demo.planner.v1.main')));
   async function ready() {
     await p.waitForSelector('body[data-ready=true]', { state: 'attached', timeout: 85000 });
-    assert.equal(await p.locator('#vehicle').textContent(), '""');
-    assert.equal(await p.locator('#seed').textContent(), 'null');
+    assert.equal(JSON.parse(await p.locator('#vehicle').textContent()), '');
+    assert.equal(JSON.parse(await p.locator('#seed').textContent()), null);
     assert.deepEqual(errors, []);
   }
 
@@ -62,6 +63,11 @@ try {
     assert.ok(Math.abs(v.yaw - Math.atan2(chair.x - v.x, v.z - chair.z)) < 0.001, 'Facing the new sunbed');
   };
   await checkAim();
+  const backToRoom = async () => {
+    assert.equal(await p.locator('#panel [data-act=pricePiece]').count(), 1);
+    await action('toRoom');
+  };
+  await backToRoom();
   await action('rooms');
   await click('[data-room=bed]');
   await action('catalogue');
@@ -88,6 +94,8 @@ try {
     });
   };
   const top = await frame();
+  await backToRoom();
+  await revealOption(p, '[data-opt=shade]');
   await click('[data-opt=shade][data-val="2"]');
   await p.waitForTimeout(300);
   const none = await frame();
@@ -96,6 +104,7 @@ try {
   await action('catalogue');
   await click('[data-product=mittzon]');
   await sp('place');
+  await backToRoom();
   assert.equal(await p.locator('[data-opt=deskTop]').count(), 0);
   assert.equal(await p.locator('[data-opt=bikeOffice][aria-pressed=true]').count(), 0);
   assert.deepEqual(errors, []);

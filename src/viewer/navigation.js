@@ -17,20 +17,27 @@ export function navigation({
 }) {
   const onPlan = () => state.mode === 'plan',
     onFoot = () => state.mode === 'walk';
+  let overview = state.mode === 'exterior' ? 'exterior' : 'doll';
+  function switchView(mode) {
+    setMode(mode === 'doll' ? overview : mode);
+  }
   function goRoom(room, angleIndex = 0, walk = false) {
     const view = viewer();
     if (!rooms[room]) return;
     closeLab();
+    const keepItem = room === state.room && state.panel === 'item' && state.selected;
     state.room = room;
-    state.panel = 'room';
-    state.selected = null;
+    if (!keepItem) {
+      state.panel = 'room';
+      state.selected = null;
+    }
     if (walk && !state.flat && state.mode !== 'walk') {
       setMode('walk', true);
     }
     if (onPlan()) {
-      if (editor.selected) editor.select(null);
+      if (!keepItem && editor.selected) editor.select(null);
       if (rooms[room].outside && room !== 'deck' && !editor.plot) editor.togglePlot(true);
-      editor.show(state.d, null);
+      editor.show(state.d, state.selected);
       if (view) {
         view.update(state.d);
         view.go(room, angleIndex, false);
@@ -61,16 +68,17 @@ export function navigation({
     }
     const old = state.mode;
     state.mode = mode;
-    state.selected = null;
-    if (mode === 'exterior' && !rooms[state.room].outside) state.room = 'front';
-    if (state.panel !== 'designs' || mode === 'plan') state.panel = 'room';
+    if (mode === 'doll' || mode === 'exterior') overview = mode;
+    if (state.panel !== 'item' || !state.d.pieces.some((p) => p.id === state.selected)) {
+      state.selected = null;
+      if (state.panel !== 'designs' || mode === 'plan') state.panel = 'room';
+    }
     document.body.dataset.view = mode;
     canvas.hidden = onPlan();
     plan.hidden = !onPlan();
     if (view) {
       view.stop();
-      view.setMode(mode);
-      if (mode === 'exterior') view.resetOrbit(false, state.room);
+      view.setMode(mode, state.room);
       if (!onPlan()) {
         view.update(state.d);
         view.setTime(state.time, state.weather);
@@ -80,13 +88,13 @@ export function navigation({
       }
     }
     if (onPlan()) {
-      editor.show(state.d, null);
-      if (rooms[state.room].outside && !editor.plot) editor.togglePlot(true);
+      editor.show(state.d, state.selected);
+      if (rooms[state.room].outside && state.room !== 'deck' && !editor.plot) editor.togglePlot(true);
     } else editor.hide();
     header();
     renderPanel();
     controls();
     if (mobile.matches) expandMobile(false);
   }
-  return { goRoom, setMode };
+  return { goRoom, setMode, switchView };
 }

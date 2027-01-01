@@ -36,8 +36,8 @@ try {
   const current = () => p.evaluate(() => JSON.parse(localStorage.getItem('hus120.demo.planner.v1.main')));
   async function ready() {
     await p.waitForSelector('body[data-ready=true]', { state: 'attached', timeout: 85000 });
-    assert.equal(await p.locator('#vehicle').textContent(), '""');
-    assert.equal(await p.locator('#seed').textContent(), 'null');
+    assert.equal(JSON.parse(await p.locator('#vehicle').textContent()), '');
+    assert.equal(JSON.parse(await p.locator('#seed').textContent()), null);
     assert.deepEqual(errors, []);
   }
 
@@ -74,16 +74,31 @@ try {
   await p.fill('[data-shop-search]', 'björnen');
   assert.equal(await p.locator('[data-product]').count(), 1);
   await click('[data-product=bjornen]');
+  assert.match(await p.innerText('[data-shop=place]'), /Replace sofa/i);
+  assert.match(await p.innerText('[data-shop=list]'), /Add to budget only/);
+  await p.selectOption('[name=target]', '');
+  assert.match(await p.innerText('[data-shop=place]'), /Add to living room/i);
+  await p.selectOption('[name=target]', 'sofa');
+  assert.ok(await p.isVisible('.shop-detail :focus'), 'Focus enters product details');
   await assertFit();
   assert.ok((await p.locator('.shop-detail a').first().getAttribute('href')).startsWith('https://sweef.se/'));
+  await click('[data-variant="1"]');
+  assert.ok(await p.isVisible('[data-variant="1"]:focus'), 'Keep focus on the chosen finish');
+  await click('.shop-detail .shop-back');
+  assert.ok(await p.isVisible('[data-product=bjornen]:focus'), 'Return to the product in the gallery');
+  await p.keyboard.press('Enter');
   await click('[data-variant="1"]');
   await press('place');
   let s = await current();
   assert.equal(s.d.pieces.find((v) => v.id === 'sofa').k, 'bjornen');
   assert.equal(s.d.cfg.upholstery, 2);
+  assert.match(await p.innerText('#panel [data-act=pricePiece]'), /13\D?750/);
   await action('catalogue');
   await press('budget');
   await assertFit();
+  await p.selectOption('[name=rooms]', 'living');
+  assert.ok(await p.isVisible('[name=rooms]:focus'), 'Keep focus while filtering the budget');
+  await p.selectOption('[name=rooms]', '');
   await click('[data-line="p:sofa"] [data-status="buy"]');
   assert.equal(await p.locator('[data-planned]').first().getAttribute('data-planned'), '13750');
   await click('[data-price="p:sofa"]');
@@ -115,6 +130,12 @@ try {
   await click('[data-shop=planned]');
   assert.equal(await total(), planned);
   assert.ok((await p.locator('[data-cost-comparison]').innerText()).includes('Living room'));
+  await press('browse');
+  await click('[data-product=bjornen]');
+  await click('[data-variant="0"]');
+  assert.match(await p.innerText('.cost-reset'), /13\D?500.*Want to buy/);
+  await click('[data-variant="1"]');
+  assert.equal(await p.locator('.cost-reset').count(), 0);
   await action('close');
   await action('undo');
   assert.equal((await current()).d.cfg.budget.rows.length, 1);

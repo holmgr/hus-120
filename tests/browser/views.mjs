@@ -1,3 +1,4 @@
+import { revealOption } from './room-section.mjs';
 // Run against the standalone release. No test hooks or data are exposed
 // in the site. Each entry point gets an independent browser context.
 import { launchBrowser } from './launch.mjs';
@@ -65,7 +66,10 @@ async function check(slug, room) {
       )
         problems.push(message.text());
     });
-    const click = (selector) => p.locator(selector).first().click({ timeout: 6000 });
+    const click = async (selector) => {
+      if (selector.startsWith('[data-opt')) await revealOption(p, selector);
+      await p.locator(selector).first().click({ timeout: 6000 });
+    };
     const action = (name) => click('[data-act="' + name + '"]');
     const mode = (name) => click('[data-mode="' + name + '"]:is(button)');
     const time = async (i) => {
@@ -75,7 +79,7 @@ async function check(slug, room) {
     await p.goto(new URL('#' + slug, base).href, { timeout: 45000 });
     await p.waitForSelector('body[data-ready=true]', { state: 'attached', timeout: 45000 });
     assert.equal(await p.locator('#viewer').getAttribute('data-mode'), 'walk');
-    assert.equal(await p.locator('#quality').getAttribute('aria-pressed'), 'true');
+    assert.equal(await p.locator('#quality').getAttribute('data-refining'), 'true');
     const current = await p.evaluate(
       () => JSON.parse(localStorage.getItem('hus120.demo.planner.v1.main')).room,
     );

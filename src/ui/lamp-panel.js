@@ -5,7 +5,7 @@ import { roomName } from '../planner/ride-room.js';
 import { icon, escape } from './icons.js';
 import { panelHead, savedAlternatives } from './panels.js';
 
-const lightsRoom = (r) => (r === 'garden' ? 'deck' : r === 'side' ? 'front' : r);
+export const lightsRoom = (r) => (r === 'garden' ? 'deck' : r === 'side' ? 'front' : r);
 const tint = { 2200: '#ffa457', 2700: '#ffc37a', 3000: '#ffda9d', 4000: '#fff0cc' };
 const available = (d, r) =>
   units(d)
@@ -45,14 +45,14 @@ function position(s, slot) {
     }
   return null;
 }
-function row(l, item, open) {
+function row(l, item, open, roomLabel) {
   const k = item.kelvin;
   const text = (item.auto ? 'Auto · ' : '') + (item.on ? item.level + '%' : 'Off');
   return `<section class="lamp-row ${open ? 'chosen' : ''}" style="--bulb:${tint[k]}">
     <div class="lamp-line">
       <button data-lamp-detail="${l.id}" aria-expanded="${open}"><i class="lamp-disc ${item.on ? 'bright' : ''}">${icon(l.id === 'candles' ? 'flame' : 'bulb', 18)}</i>
         <span><b>${l.name}</b><small data-lamp-level="${l.id}">${text} · ${k} K</small></span>${icon('down', 15)}</button>
-      <button role="switch" aria-label="${l.name}" aria-checked="${item.on}" data-lamp-toggle="${l.id}"><i></i></button>
+      <button role="switch" aria-label="${l.name} · ${roomLabel}" aria-checked="${item.on}" data-lamp-toggle="${l.id}"><i></i></button>
     </div>
     ${
       open
@@ -73,7 +73,7 @@ export function roomSwitches(d, room, override = false) {
   ]
     .map(
       ([key, title]) =>
-        `<button data-room-lights="${key}" aria-pressed="${key === current}" ${override ? 'data-lit-room="' + room + '"' : ''}>${title}</button>`,
+        `<button data-room-lights="${key}" aria-label="${escape(roomName(room, d.cfg))} lights · ${title}" aria-pressed="${key === current}" ${override ? 'data-lit-room="' + room + '"' : ''}>${title}</button>`,
     )
     .join('');
 }
@@ -103,7 +103,9 @@ export function lightPanel({ s, panel, overlay, viewer, commit, show, refresh, v
           `<option value="${r}" ${room === r ? 'selected' : ''}>${escape(roomName(r, s.d.cfg))}</option>`,
       )
       .join('');
-    const roomLights = items.map((l) => row(l, settings(s.d, l, sky()), focus === l.id)).join('');
+    const roomLights = items
+      .map((l) => row(l, settings(s.d, l, sky()), focus === l.id, escape(roomName(room, s.d.cfg))))
+      .join('');
     const strings =
       room !== 'deck' || s.d.cfg.lights
         ? ''
@@ -119,10 +121,11 @@ export function lightPanel({ s, panel, overlay, viewer, commit, show, refresh, v
           ? 'Left and right are as you face the bed.'
           : '';
     return (
-      panelHead('Lamps', roomName(room, s.d.cfg), 'lampDone') +
+      panelHead('Room lights', roomName(room, s.d.cfg), 'lampDone') +
       `<div class="scroll"><div class="light-panel">
       <div class="light-rooms"><select data-light-room aria-label="Control lamps in">${options}</select>
         <button data-act="visitLightRoom" title="Go to this room">${icon('walk', 16)}Visit</button></div>
+      ${room !== s.room ? `<p>Controlling ${escape(roomName(room, s.d.cfg))} lights from ${escape(roomName(s.room, s.d.cfg))}.</p>` : ''}
       <div class="lamp-room-tools">
         ${roomSwitches(s.d, room)}
         <button data-lamp-pins aria-pressed="${markers}" title="Show light switches in 3D">${icon('pin', 15)}Switches</button>
@@ -147,7 +150,7 @@ export function lightPanel({ s, panel, overlay, viewer, commit, show, refresh, v
     overlay.innerHTML = items
       .map((l) => {
         const state = settings(s.d, l, sky());
-        return `<button hidden data-lamp-marker="${l.id}" title="${l.name}" aria-label="Switch ${l.name}" aria-pressed="${state.on}" style="--bulb:${tint[state.kelvin]}">${icon('bulb', 17)}</button>`;
+        return `<button hidden data-lamp-marker="${l.id}" title="${l.name} · ${escape(roomName(l.room, s.d.cfg))}" aria-label="Switch ${l.name} · ${escape(roomName(l.room, s.d.cfg))}" aria-pressed="${state.on}" style="--bulb:${tint[state.kelvin]}">${icon('bulb', 17)}</button>`;
       })
       .join('');
     shown = items.map((l, i) => [l, overlay.children[i]]);

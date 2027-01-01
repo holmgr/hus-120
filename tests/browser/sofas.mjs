@@ -67,6 +67,7 @@ try {
   const click = (s) => (mobile ? p.locator(s).first().tap() : p.locator(s).first().click());
   await p.goto(base + 'sofas.html');
   await done(p);
+  assert.equal(await p.innerText('#referenceLayout'), 'Reference layout · By window');
   assert.equal(new URL(p.url()).hash, '#window/245-closed/245-both');
   assert.equal(requested.filter((r) => r.endsWith('.webp')).length, 0);
   assert.ok(requested.every((x) => x.startsWith('sofas')));

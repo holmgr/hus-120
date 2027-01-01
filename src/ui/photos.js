@@ -20,11 +20,15 @@ export function photos({ state, editor, plan, dialog, modal, viewer, album, chec
     const g = copy.querySelector('#drawing');
     g.innerHTML = linework(design, {
       labels: editor.labels && !editor.heat,
-      vertical: editor.vertical,
+      vertical: layers.vertical ?? editor.vertical,
       plot: editor.plot,
       widths: layers.widths,
     });
-    if (editor.heat) copy.querySelector('#markers').innerHTML = layers.route;
+    if (layers.clip) {
+      const clip = copy.querySelector('#homeclip rect');
+      ['x', 'y', 'width', 'height'].forEach((attr, i) => clip.setAttribute(attr, layers.clip[i]));
+      copy.querySelector('#markers').replaceChildren();
+    } else if (editor.heat) copy.querySelector('#markers').innerHTML = layers.route;
     copy.removeAttribute('tabindex');
     const xml = new XMLSerializer().serializeToString(copy);
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
@@ -35,7 +39,7 @@ export function photos({ state, editor, plan, dialog, modal, viewer, album, chec
       : onFoot()
         ? roomName(state.room, state.d.cfg)
         : state.mode === 'doll'
-          ? 'Dollhouse'
+          ? 'Overview'
           : 'Exterior';
   const cameraAllowed = () => viewer() && !viewer().inOutlook && !state.flat && !state.compare && !checking();
   function composeShot(shot, detail, image) {

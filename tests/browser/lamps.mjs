@@ -97,6 +97,11 @@ try {
   assert.ok(diff(alloff, await frame()) > 1500);
   await panel();
   await p.selectOption('[data-light-room]', 'bed');
+  const destination = await p.locator('[data-light-room] option:checked').innerText();
+  assert.ok(
+    (await p.innerText('.light-panel')).includes('Controlling ' + destination + ' lights from Living room'),
+  );
+  assert.ok((await p.getAttribute('[data-lamp-toggle=headL]', 'aria-label')).includes(destination));
   await click('[data-act="visitLightRoom"]');
   await panel();
   await click('[data-lamp-toggle="headL"]');
@@ -108,6 +113,7 @@ try {
   await p.waitForSelector('body[data-ready=true]', { state: 'attached', timeout: 85000 });
   assert.deepEqual((await current()).d.cfg.lighting, q);
   await panel();
+  await act('time');
   await act('lamps');
   await panel();
   await click('[data-lamp-scene="auto"]');

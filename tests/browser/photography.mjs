@@ -35,8 +35,8 @@ try {
   const current = () => p.evaluate(() => JSON.parse(localStorage.getItem('hus120.demo.planner.v1.main')));
   async function ready() {
     await p.waitForSelector('body[data-ready=true]', { state: 'attached', timeout: 85000 });
-    assert.equal(await p.locator('#vehicle').textContent(), '""');
-    assert.equal(await p.locator('#seed').textContent(), 'null');
+    assert.equal(JSON.parse(await p.locator('#vehicle').textContent()), '');
+    assert.equal(JSON.parse(await p.locator('#seed').textContent()), null);
     assert.deepEqual(errors, []);
   }
   async function frame() {
@@ -153,6 +153,7 @@ try {
   console.log('Street and garden angles, dated foliage, winter, shadows and refresh passed');
   await p.evaluate(() => (location.hash = 'living'));
   const before = await frame();
+  await action('photoMenu');
   await action('render');
   assert.equal(await p.getAttribute('[data-quality=standard]', 'aria-pressed'), 'true');
   await click('[data-lens=detail]');

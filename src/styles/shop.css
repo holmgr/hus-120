@@ -464,7 +464,17 @@
 .finish-note {
   margin-top: 12px;
 }
+.review .cost-reset,
+.product-spec .cost-reset {
+  background: #fff3da;
+  color: #693e0e;
+  padding: 10px 12px;
+  border-radius: 9px;
+}
 .shop-actions .wide {
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
   padding: 11px 9px;
   font-size: 13px;
 }

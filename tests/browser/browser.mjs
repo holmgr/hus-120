@@ -1,3 +1,4 @@
+import { revealOption } from './room-section.mjs';
 // Run against the actual, standalone HTML including its file: URL behaviour.
 import { launchBrowser } from './launch.mjs';
 import { mkdtemp, readFile, stat } from 'node:fs/promises';
@@ -56,9 +57,15 @@ try {
   };
   const p = await start(src);
   const el = (s) => p.locator(s).first();
-  const click = async (s) => (compact ? el(s).tap() : el(s).click());
+  const click = async (s) => {
+    if (s.startsWith('[data-opt') || s.includes('sofaView')) await revealOption(p, s);
+    return compact ? el(s).tap() : el(s).click();
+  };
   const act = async (a) => {
-    if (compact && ['help', 'photo', 'hidePanel'].includes(a)) await click('[data-act=sceneMenu]');
+    if (a === 'measure' && (await p.isVisible('[data-act=planMenu]'))) await click('[data-act=planMenu]');
+    else if (a === 'photo' && (await p.isVisible('[data-act=photoMenu]')))
+      await click('[data-act=photoMenu]');
+    else if (compact && ['help', 'photo', 'hidePanel'].includes(a)) await click('[data-act=sceneMenu]');
     return click('[data-act="' + a + '"]');
   };
   const mode = (k) => click('#top [data-mode="' + k + '"]');
@@ -112,7 +119,7 @@ try {
     await act('help');
     await act('close');
     await act('nextAngle');
-    assert.match(await el('#angleLabel').textContent(), /2 /);
+    assert.equal(await el('#angleLabel').textContent(), 'Towards the window');
     await act('prevAngle');
     const before = (await seed()).view.body;
     const rect = await el('#scene').boundingBox();
@@ -394,6 +401,8 @@ try {
   console.log('Plan edits, sizing, collision guard, measurement and export passed');
   if (!no3d) await mode('walk');
   await room('living');
+  const originalLink = await el('.sofa-compare').getAttribute('href');
+  assert.ok(originalLink.startsWith('./sofas.html#'));
   const version = 'Ek & linne <test>';
   const note = 'Would the green cushions suit us? </script> — ÅÄÖ';
   if (compact) await act('mobile');
@@ -407,7 +416,7 @@ try {
   await click('[data-apply=room]');
   await check('[data-apply=room]', 'aria-pressed', 'true');
   assert.equal(await el('.version-body strong').textContent(), version);
-  await click('[data-compare="v0"]');
+  await click('.version-tools [data-compare="v0"]');
   const input = el('#compareLayer input');
   await input.waitFor();
   await input.focus();
@@ -419,6 +428,14 @@ try {
     assert.equal(await input.inputValue(), value, 'Refining either side must preserve the divider');
     assert.equal(await p.locator('#compareLayer .still').count(), 2);
     assert.ok(await input.evaluate((el) => document.activeElement === el), 'Compare slider lost focus');
+  }
+  for (const [choice, split] of [
+    ['current', '100'],
+    ['alternative', '0'],
+    ['compare', '50'],
+  ]) {
+    await click('[data-split=' + choice + ']');
+    assert.equal(await input.inputValue(), split);
   }
   await snap('compare');
   await act('changes');
@@ -459,17 +476,35 @@ try {
     await act('export');
     assert.equal(await p.locator('#sharePlate').count(), 0);
   }
-  const file = await saveFile('doExport', 'shared.html');
+  const shared = await saveFile('doExport', 'current.html');
+  const sharedText = await readFile(shared, 'utf8');
+  const payload = JSON.parse(sharedText.match(/id="seed">([\s\S]*?)<\/script>/)[1]);
+  assert.deepEqual(payload.versions, []);
+  assert.equal(payload.d.cfg.upholstery, 2);
+  assert.ok(!sharedText.includes('Would the green cushions'));
+  await act('export');
+  const file = await saveFile('backup', 'backup.html');
   const text = await readFile(file, 'utf8');
   assert.match(text, /Permission is hereby granted/);
   assert.ok(!text.includes(note));
   assert.ok(!reg || !text.includes(reg), 'Omit registration from shared files by default');
   const other = await start(pathToFileURL(file).href);
   assert.equal(await other.locator('#viewer').getAttribute('data-mode'), no3d ? 'plan' : 'walk');
+  await revealOption(other, '.sofa-compare');
+  const sharedLink = other.locator('.sofa-compare');
+  assert.equal(
+    await sharedLink.getAttribute('href'),
+    new URL(originalLink, 'https://holmgr.github.io/hus-120/').href,
+  );
+  assert.match(await sharedLink.innerText(), /online/i);
+  assert.equal(await sharedLink.getAttribute('target'), '_blank');
   await other.locator('[data-act=designs]').click();
   assert.equal(await other.locator('.version-body strong').first().textContent(), version);
   assert.equal(await other.locator('.version-body small').first().textContent(), note);
-  await other.locator('[data-load=v0]').first().click();
+  await other.locator('.version-body[data-compare=v0]').click();
+  await other.locator('#compareLayer input').waitFor();
+  assert.equal(await other.locator('[data-act=useCompare]').innerText(), 'Apply whole design');
+  await other.locator('[data-act=useCompare]').click();
   assert.equal(
     await other.locator('[data-opt=upholstery][data-val="0"]').getAttribute('aria-pressed'),
     'true',
@@ -493,6 +528,7 @@ try {
   await p.waitForSelector('[data-compare=v0]');
   assert.equal(await p.locator('.version-body strong').nth(1).textContent(), version);
   await click('[data-revisit="v1"]');
+  await act('useCompare');
   await pressed('upholstery', 0);
   assert.equal((await seed()).room, 'living');
   console.log('Room scope, clearance guides, restored view and imported designs passed');

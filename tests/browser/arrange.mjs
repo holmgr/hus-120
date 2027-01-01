@@ -36,8 +36,8 @@ try {
   const current = () => p.evaluate(() => JSON.parse(localStorage.getItem('hus120.demo.planner.v1.main')));
   async function ready() {
     await p.waitForSelector('body[data-ready=true]', { state: 'attached', timeout: 85000 });
-    assert.equal(await p.locator('#vehicle').textContent(), '""');
-    assert.equal(await p.locator('#seed').textContent(), 'null');
+    assert.equal(JSON.parse(await p.locator('#vehicle').textContent()), '');
+    assert.equal(JSON.parse(await p.locator('#seed').textContent()), null);
     assert.deepEqual(errors, []);
   }
 
@@ -150,12 +150,12 @@ try {
     await click('#panel [data-opt="tv"][data-val="2"]');
     assert.equal((await current()).d.cfg.tv, 2);
     await action('undo');
-    await action('edit3d');
+    await action('finishEdit');
     assert.equal(await p.locator('#viewer[data-editing=true]').count(), 0);
     await click('#top [data-mode=doll]');
     await action('edit3d');
     await p.waitForSelector('#viewer[data-editing=true]');
-    await action('edit3d');
+    await action('finishEdit');
     await click('#top [data-mode=plan]');
     assert.equal(await p.locator('#viewer[data-editing=true]').count(), 0);
     assert.deepEqual(await piece(), before);

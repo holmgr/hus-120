@@ -156,6 +156,7 @@ function display(designs) {
 function render(keepFocus) {
   const place = pair[0].scene;
   remembered.set(roomOf(place), pair);
+  $('#referenceLayout').textContent = 'Reference layout · ' + settings[place].label;
   const designs = pair.map((ex) => applyExample(ex)),
     fits = pair.map((ex, i) => exampleFit(ex, designs[i]));
   all('.studio').forEach((el) => (el.href = planner + (place === 'guest' ? '#guest' : '#sweef')));

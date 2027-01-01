@@ -165,7 +165,12 @@ export function createEditor(el, hooks) {
     const b = el.getBoundingClientRect();
     return b.width < 0.96 * b.height;
   }
-  function fit() {
+  let fittedWidth, fittedHeight;
+  function fit(preserve = false) {
+    // Keep the same point in house coordinates when the sheet changes orientation.
+    const anchor = preserve && center && (vertical ? xy(...center) : xy(center[1], -center[0]));
+    fittedWidth = el.clientWidth;
+    fittedHeight = el.clientHeight;
     vertical = layoutBox();
     ref = dimensions(plot ? lotBox : houseBox, vertical, plot ? 0.41 : 0.52);
     const screen = el.getBoundingClientRect();
@@ -175,9 +180,9 @@ export function createEditor(el, hooks) {
       ref[2] / Math.max(80, screen.width - margins.x),
       ref[3] / Math.max(80, screen.height - margins.y),
     );
-    center = [ref[0] + ref[2] * 0.5, ref[1] + ref[3] * 0.5];
+    if (!anchor) scale = 1;
+    center = anchor ? display(anchor) : [ref[0] + ref[2] * 0.5, ref[1] + ref[3] * 0.5];
     ref = [ref[0], ref[1], screen.width * factor, screen.height * factor];
-    scale = 1;
     project();
   }
   function project() {
@@ -227,6 +232,7 @@ export function createEditor(el, hooks) {
   }
   function draw() {
     if (!enabled) return;
+    const focusedPiece = drawRef.contains(document.activeElement) && document.activeElement.dataset.piece;
     route = queryRoute(design);
     routeReadout();
     el.classList.toggle('checking', heat);
@@ -248,6 +254,10 @@ export function createEditor(el, hooks) {
     el.querySelector('#planNorth').classList.toggle('turned', vertical);
     showMessage();
     updateMarks();
+    if (focusedPiece) {
+      const piece = drawRef.querySelector(`[data-piece="${CSS.escape(focusedPiece)}"]`);
+      (piece || base).focus({ preventScroll: true });
+    }
   }
   function gapGuides(piece, f) {
     const labels = [],
@@ -387,7 +397,7 @@ export function createEditor(el, hooks) {
     design = d;
     selected = id;
     if (selected && !d.pieces.some((p) => p.id === id)) selected = null;
-    if (!ref || vertical !== layoutBox()) fit();
+    if (!ref || vertical !== layoutBox()) fit(true);
     draw();
   }
   function hide() {
@@ -402,7 +412,6 @@ export function createEditor(el, hooks) {
     mode = 'move';
     measure = [];
     hover = null;
-    ref = null;
   }
   function change(p) {
     const why = conflict(p, design);
@@ -571,8 +580,8 @@ export function createEditor(el, hooks) {
     { passive: false },
   );
   new ResizeObserver(() => {
-    if (enabled) {
-      fit();
+    if (enabled && (el.clientWidth !== fittedWidth || el.clientHeight !== fittedHeight)) {
+      fit(true);
       draw();
     }
   }).observe(el);
@@ -603,6 +612,16 @@ export function createEditor(el, hooks) {
     gaps = !gaps;
     updateMarks();
     return gaps;
+  }
+  function comparisonLayers(d) {
+    const portrait = layoutBox();
+    const bounds = dimensions(plot ? lotBox : houseBox, portrait, 0.35);
+    return {
+      vertical: portrait,
+      clip: dimensions(houseBox, portrait, 0.08),
+      widths: widthLayer(d),
+      frame: { width: bounds[2] * 100, height: bounds[3] * 100, viewBox: bounds.join(' ') },
+    };
   }
   function planLayers(d, download = false) {
     let frame = null,
@@ -644,6 +663,7 @@ export function createEditor(el, hooks) {
     setHeat,
     removeRoute,
     planLayers,
+    comparisonLayers,
     get heat() {
       return heat;
     },

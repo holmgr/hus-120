@@ -10,7 +10,7 @@ Hus 120 is an interactive model of a 90 m² Swedish house. Walk through the room
 
 Choose **Save version** to keep a layout, budget, note and viewpoint in this browser. Use **My designs** to compare versions.
 
-For a backup or to send someone a design, choose **Share a copy**. The download includes the current layout and all locally saved versions, budgets and notes. Check them before sharing. Copies work offline and do not sync.
+In **My designs → Share or back up**, choose **Share current design** for just the current design and its budget. **Back up all versions** also includes saved versions, notes and their budgets. Room copies and camera collections stay in your browser. Copies work offline and do not sync.
 
 ## Run locally
 

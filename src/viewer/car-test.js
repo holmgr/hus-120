@@ -1,6 +1,7 @@
 import { accessRig, carPreview, parkingReport, vehicleView } from '../planner/car-path.js';
 import { superb as car } from '../house/site.js';
 import { corners } from '../planner/movement.js';
+import { parkingLabel } from '../planner/measurements.js';
 import { icon, escape } from '../ui/icons.js';
 const polygon = (b, fill, alpha = 1) =>
   `<polygon points="${corners(b)
@@ -136,7 +137,7 @@ export function carCheck({ s, view, panel, show, render, expand }) {
     <div class="parts" role="group" aria-label="Doors and boot">
       ${parts}${tree ? `<button data-planter aria-pressed="${shift}">${shift ? 'Reset planter' : 'Move planter'}</button>` : ''}
     </div>
-    <figure class="sweep"><div data-sketch></div><figcaption>Parking bay · 325 × 507 cm</figcaption></figure>
+    <figure class="sweep"><div data-sketch></div><figcaption>${parkingLabel(d.cfg)}</figcaption></figure>
     <p data-envelope></p>
     <p class="fine check-note">Tap the car doors or boot to try them. Hinge positions, travel and planting are estimates. Changes reset on exit.</p>`;
   }

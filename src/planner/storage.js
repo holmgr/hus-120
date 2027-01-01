@@ -54,7 +54,7 @@ export function importCopy(text, existing = []) {
   const match = /<script type="application\/json" id="seed">([\s\S]*?)<\/script>/.exec(text);
   const data = match && parse(match[1]);
   if (!validDesign(data?.d) || !Array.isArray(data?.versions) || !data.versions.every(getVersion))
-    throw Error('Choose an HTML file made with Share a copy.');
+    throw Error('Choose a Hus 120 HTML file from Share or back up.');
   const result = [];
   const current = {
     name: 'Imported layout',
@@ -134,6 +134,7 @@ export function createState(doc) {
   }
   const state = {
     d: current,
+    sharedCopy: !!seed?.token,
     map:
       data?.mode === 'plan' && validSpot(data)
         ? { plot: data.plot === true, clearance: data.clearance === true, probe: data.probe || null }
@@ -200,13 +201,17 @@ export function createState(doc) {
     state.d = from.pop();
     return true;
   }
-  function portable(source, view, includeRegistration = false) {
+  function portable(source, view, { includeRegistration = false, backup = false } = {}) {
     if (!includeRegistration)
       source = source.replace(
         /<script type="application\/json" id="vehicle">[\s\S]*?<\/script>/,
         '<script type="application/json" id="vehicle">""</script>',
       );
-    const data = { ...snapshot(view), token: 'shared-' + Date.now().toString(36) };
+    const data = {
+      ...snapshot(view),
+      versions: backup ? state.versions : [],
+      token: 'shared-' + Date.now().toString(36),
+    };
     const value = JSON.stringify(data)
       .replaceAll('<', '\\u003c')
       .replaceAll('>', '\\u003e')

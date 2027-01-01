@@ -2,16 +2,17 @@ import { dialogs } from './ui/dialogs.js';
 import { navigation } from './viewer/navigation.js';
 import { photos } from './ui/photos.js';
 import { comparison } from './ui/comparison.js';
+import { money, spending } from './planner/budget.js';
 import { privacyOptions } from './planner/privacy-options.js';
 import { views as privacyViews, privacySeats, privacySeat } from './planner/sightlines.js';
 import { nearStop, stopAt } from './viewer/viewpoints.js';
-import { lightPanel } from './ui/lamp-panel.js';
+import { lightPanel, lightsRoom } from './ui/lamp-panel.js';
 import { initialPlace, changePlace, outlookPose, placePanel, placeTools } from './viewer/place.js';
 import { copyDialog } from './ui/copy-dialog.js';
-import { shop } from './ui/shop.js';
+import { shop, budgetWarning } from './ui/shop.js';
 import { fitNearby } from './planner/placement.js';
 import { cyclingRoom, officeRoom, roomName } from './planner/ride-room.js';
-import { createChecks, checks } from './viewer/everyday.js';
+import { createChecks, checks, checkFor } from './viewer/everyday.js';
 import { planFor } from './house/survey.js';
 import { editMeasurements } from './planner/measurements.js';
 
@@ -121,9 +122,21 @@ function save() {
   clearTimeout(savedTimer);
   if (lab?.active) return;
   cameras?.change();
-  const local = state.local;
-  if (!store.save(view?.view()) && local)
-    say('Browser storage is unavailable. Use Share a copy to keep your designs.', true);
+  store.save(view?.view());
+  storageStatus();
+}
+function storageStatus() {
+  let warning = panel.querySelector('.save-warning');
+  if (state.local) warning?.remove();
+  else if (!warning) {
+    warning = document.createElement('button');
+    warning.className = 'save-warning';
+    warning.dataset.act = 'export';
+    warning.textContent = 'Changes not saved on this device · Download a backup';
+    panel.prepend(warning);
+  }
+  const status = panel.querySelector('[data-autosave]');
+  if (status) status.hidden = !state.local;
 }
 function historyUI() {
   const u = $('[data-act="undo"]'),
@@ -140,9 +153,26 @@ function expandMobile(value = true) {
   document.body.classList.toggle('expanded', mobile.matches && value);
   panel.querySelector('.mobileToggle')?.setAttribute('aria-expanded', String(value));
 }
+function checkMenu(node) {
+  const first = checkFor(state.room, state.d);
+  const keys = [first, ...Object.keys(checks).filter((k) => k !== first)];
+  menu(
+    node,
+    `<div class="choice-list"><h4>Temporary tests</h4>${keys
+      .map((k) => {
+        const [name, title, glyph] = checks[k];
+        return `<button class="menu-row" data-check="${k}">${icon(glyph, 17)}<span>${escape(name)}<small>${escape(title)}</small></span></button>`;
+      })
+      .join(
+        '',
+      )}<h4>Live design</h4><button class="menu-row" data-act="checkPrivacy">${icon('eye', 17)}Privacy</button></div>`,
+  );
+}
+let checkOrigin = null;
 function beginCheck(key) {
   if (state.editing) setEditing(false);
   if (!view || state.flat) return;
+  if (!lab?.active) checkOrigin = onFoot() ? null : { mode: state.mode, view: view.view() };
   if (!onFoot()) setMode('walk');
   if (state.collapsed) collapse(false);
   lab ??= createChecks({
@@ -181,14 +211,21 @@ function keepCheck() {
   const room = lab.kind === 'bike' ? cyclingRoom(design.cfg) : lab.kind === 'sofa' ? 'living' : 'front';
   dialog.close();
   lab.close();
+  checkOrigin = null;
   commit(design);
   goRoom(room, 0, true);
   save();
   say('Layout applied. Use Undo to restore the previous one.');
 }
-function endCheck() {
+function endCheck(restoreMode = false) {
   if (!lab?.active) return;
+  const before = checkOrigin;
+  checkOrigin = null;
   lab.close();
+  if (restoreMode && before) {
+    setMode(before.mode, true);
+    if (!onPlan()) view.setView(before.view);
+  }
   renderPanel();
   expandMobile(false);
   controls();
@@ -210,13 +247,14 @@ function showLamps(r = state.room) {
   endCheck();
   closeMenu();
   if (state.editing) setEditing(false);
-  if (!onFoot()) setMode('walk');
+  if (onPlan()) setMode('walk');
   if (state.collapsed) collapse(false);
   lamps.chooseRoom(r);
   state.panel = 'lamps';
   renderPanel();
   controls();
   expandMobile(true);
+  panel.querySelector('[data-light-room]')?.focus({ preventScroll: true });
 }
 function showPlace(id = 'all', restore = null) {
   if (!view || state.flat || state.compare) return;
@@ -288,7 +326,16 @@ function pointOnMap() {
   if (marker && view?.inOutlook)
     marker.setAttribute('transform', 'rotate(' + (view.outlookView().yaw * 180) / PI + ')');
 }
+const roomPanels = new Map();
+let inspectedRoom;
 function renderPanel(keep = false) {
+  const previous = panel.querySelector('.room-sections');
+  if (previous)
+    roomPanels.set(previous.dataset.roomKey, {
+      scroll: panel.querySelector('.scroll').scrollTop,
+      open: new Set(Array.from(previous.querySelectorAll('details[open]'), (el) => el.dataset.section)),
+      piece: previous.querySelector('#roomPiece')?.value,
+    });
   lamps.cancel();
   if (view?.inOutlook && state.panel !== 'place') {
     view.setOutlook(null);
@@ -301,11 +348,10 @@ function renderPanel(keep = false) {
   else if (state.panel === 'place')
     html = placePanel(state, place, view?.app.shared.lamps.value, view?.curtainCrossings);
   else if (state.panel === 'lamps') html = lamps.html();
-  else if (state.panel === 'item' && selected() && (onPlan() || state.editing))
-    html = itemPanel(state, selected(), editor.gaps);
+  else if (state.panel === 'item' && selected()) html = itemPanel(state, selected(), editor.gaps);
   else if (state.panel === 'finish' && state.editing && state.surface)
     html = finishPanel(state, state.surface);
-  else if (state.panel === 'catalog' && (onPlan() || state.editing)) html = catalogPanel(state);
+  else if (state.panel === 'catalog') html = catalogPanel(state);
   else if (state.panel === 'designs') html = designsPanel(state);
   else {
     state.panel = 'room';
@@ -313,13 +359,25 @@ function renderPanel(keep = false) {
   }
   panel.innerHTML = html;
   panel.dataset.page = state.panel;
+  storageStatus();
   lab?.refresh();
   lamps.rebuild();
   if (state.panel === 'place') {
     pointOnMap();
     refreshSightline();
   }
-  if (scroll) panel.querySelector('.scroll').scrollTop = scroll;
+  const saved = state.panel === 'room' && roomPanels.get(state.room);
+  if (saved) {
+    for (const section of panel.querySelectorAll('[data-section]'))
+      section.open = saved.open.has(section.dataset.section);
+    const picker = panel.querySelector('#roomPiece');
+    if (picker && Array.from(picker.options).some((o) => o.value === saved.piece)) picker.value = saved.piece;
+    panel.querySelector('.scroll').scrollTop = saved.scroll;
+  } else if (scroll) panel.querySelector('.scroll').scrollTop = scroll;
+  if (state.panel === 'room' && inspectedRoom) {
+    if (inspectedRoom === state.room) panel.querySelector('#roomPiece')?.focus({ preventScroll: true });
+    inspectedRoom = null;
+  }
   panel.querySelector('.mobileToggle')?.setAttribute('aria-expanded', String(opened));
   const show = $('#openPanel');
   show.innerHTML =
@@ -352,8 +410,8 @@ function setEditing(next = !state.editing) {
   }
   view.stop();
   state.editing = next;
-  state.selected = state.surface = null;
-  state.panel = 'room';
+  state.surface = null;
+  state.panel = selected() ? 'item' : 'room';
   header();
   renderPanel();
   controls();
@@ -399,12 +457,11 @@ function collapse(v) {
   document.body.classList.toggle('collapsed', v);
   $('#openPanel').hidden = !v;
   if (!v && mobile.matches) expandMobile(true);
-  if (onPlan()) requestAnimationFrame(() => editor.fit());
 }
 function toRoom(keep = false) {
   state.panel = 'room';
   state.selected = null;
-  if (onPlan() && editor.selected) editor.select(null);
+  if (onPlan() && editor.selected) return editor.select(null);
   renderPanel(keep);
 }
 function listDesigns() {
@@ -570,51 +627,74 @@ function cameraChanged(body, mode, vantage) {
   const t = $('#angleLabel');
   if (!t) return;
   if (view?.seated) t.textContent = view.seated.id === 'ride.saddle' ? 'Saddle' : 'Seated';
-  else if (state.room === 'front' && vantage >= 4)
-    t.textContent = vantage === 4 ? 'Street view' : 'Front view';
-  else if (state.room === 'garden' && vantage === 3) t.textContent = 'Tree view';
-  else if (state.room === 'living' && vantage === 4) t.textContent = 'Shelf view';
-  else if (
-    (state.room === 'living' && vantage === 3) ||
-    (state.room === 'guest' && vantage === 2 && !state.d.cfg.cycleRoom && state.d.cfg.guestUse === 3)
-  )
-    t.textContent = 'Sofa view';
-  else
-    t.textContent =
-      vantage < 0 ? 'Free view' : 'View ' + (vantage + 1) + ' / ' + rooms[state.room].views.length;
+  else t.textContent = angleNames()[vantage] || 'Free view';
+}
+const narrowPlan = matchMedia('(max-width: 1279px)');
+narrowPlan.addEventListener('change', () => {
+  if (onPlan()) planTools();
+});
+function planCommands(compact) {
+  const measuring = editor.mode === 'measure';
+  const suppressed = editor.heat || measuring || editor.selected;
+  const command = (act, glyph, label, pressed, disabled = false) =>
+    `<button data-act="${act}" class="${compact ? 'menu-row' : ''}" ${pressed === undefined ? '' : `aria-pressed="${pressed}"`} ${disabled ? 'disabled title="Room labels are hidden during measurement, route checks and furniture selection."' : ''}>${icon(glyph, 17)}<span>${label}</span></button>`;
+  return [
+    command('measure', 'measure', measuring ? 'Finish measuring' : 'Measure distance', measuring),
+    measuring
+      ? compact
+        ? command('clearMeasure', 'reset', 'Clear measurement')
+        : tool('clearMeasure', 'reset', 'Clear measurement', 'tool', 16)
+      : '',
+    command('measurements', 'edit', 'House measurements'),
+    command('clearance', 'walk', editor.heat ? 'End route check' : 'Check a route', editor.heat),
+    command(
+      'labels',
+      editor.labels && !suppressed ? 'eye' : 'eyeOff',
+      suppressed ? 'Labels paused' : 'Labels',
+      !!editor.labels && !suppressed,
+      !!suppressed,
+    ),
+  ].join('');
 }
 function planTools() {
-  const t = editor.mode === 'measure',
-    v = editor.plot;
+  const v = editor.plot;
+  const label = editor.heat ? 'Route active' : editor.mode === 'measure' ? 'Measuring' : 'Plan tools';
   $('#planTools').innerHTML =
-    `<button data-act="plot" aria-pressed="${v}" title="Toggle entire plot">${icon('home', 17)}<span>${v ? 'Whole plot' : 'House'}</span>${icon('down', 12)}</button>
-    <i class="vsep"></i><button data-act="measure" aria-label="${t ? 'Done' : 'Measure'}" aria-pressed="${t}">${icon('measure', 17)}<span>${t ? 'Done' : 'Measure'}</span></button>
-    <button data-act="measurements" title="House measurements" aria-label="House measurements">${icon('edit', 16)}<span>Dimensions</span></button>
-    <button data-act="clearance" aria-pressed="${editor.heat}" title="Show available width and check routes from the entrance">${icon('walk', 17)}Clearance</button>
-    ${t ? tool('clearMeasure', 'reset', 'Clear measurement', 'tool', 16) : `<button data-act="labels" aria-label="Show room labels" aria-pressed="${editor.labels}" title="Toggle room labels">${icon(editor.labels ? 'eye' : 'eyeOff', 17)}<span>Labels</span></button>`}
+    `<button data-act="plot" aria-pressed="${v}" aria-label="Plan area · ${v ? 'Whole plot' : 'House &amp; deck'}" title="Choose plan area">${icon('home', 17)}<span>${v ? 'Whole plot' : 'House &amp; deck'}</span>${icon('down', 12)}</button>
+    <i class="vsep"></i>
+    ${narrowPlan.matches ? `<button data-act="planMenu" aria-expanded="false" aria-controls="popup">${label}${icon('down', 13)}</button>` : planCommands(false)}
     ${tool('fit', 'fit', 'Fit plan', 'tool', 17)}`;
 }
 function photoStatus(enabled, passes = 0, printing = false) {
   const button = byId('quality');
   if (!button || !view) return;
-  button.setAttribute('aria-pressed', String(enabled));
+  button.dataset.refining = String(enabled);
   button.style.setProperty('--ready', Math.min(100, (100 * passes) / view.app.samples) + '%');
-  button.title = printing
-    ? 'Rendering photo…'
-    : enabled
-      ? 'Photo view is on. Click to use quick previews.'
-      : 'Photo view adds softer shadows and a sharper image when you pause.';
-  const download = toolArea.querySelector('[data-act=photo]');
-  if (download) download.disabled = printing;
+  button.title = printing ? 'Rendering photo…' : 'Photo';
+  button.disabled = printing;
+}
+const menuItem = (act, glyph, label) =>
+  `<button class="menu-row" data-act="${act}">${icon(glyph, 18)}<span>${label}</span></button>`;
+function photoMenu(node) {
+  const available = cameraAllowed();
+  menu(
+    node,
+    [
+      menuItem('photo', 'download', 'Download PNG'),
+      menuItem('render', 'photo', 'Render photo'),
+      available && !cameras.full ? menuItem('saveAngle', 'bookmark', 'Save angle') : '',
+      available ? menuItem('album', 'stack', 'Saved angles &amp; gallery') : '',
+      menuItem('cameraSettings', 'eye', 'Camera settings'),
+    ].join(''),
+  );
 }
 function sceneMenu(node) {
-  const item = (act, glyph, label) =>
-    `<button class="menu-row" data-act="${act}">${icon(glyph, 18)}<span>${label}</span></button>`;
+  const item = menuItem;
   menu(
     node,
     `<div class="compact-commands">
-    ${cameraAllowed() ? item('album', 'bookmark', 'Saved angles') : ''}
-    ${item('photo', 'download', onPlan() ? 'Download plan' : 'Download view')}
+    ${onPlan() && cameraAllowed() ? item('album', 'bookmark', 'Saved angles') : ''}
+    ${onPlan() ? item('photo', 'download', 'Download plan') : ''}
     ${onFoot() && !view?.inOutlook ? item(state.mini ? 'hideMap' : 'showMap', 'map', state.mini ? 'Hide mini map' : 'Show mini map') : ''}
     ${item(state.collapsed ? 'openPanel' : 'hidePanel', 'panel', state.collapsed ? 'Show options' : 'Hide options')}
     ${item('full', document.fullscreenElement ? 'shrink' : 'expand', document.fullscreenElement ? 'Exit full screen' : 'Full screen')}
@@ -636,29 +716,22 @@ function controls() {
     middle = '';
   if (inspecting) left = placeTools(state, place);
   else if (walk) {
-    left = `<div class="float-bar camera-angles">${tool('prevAngle', 'prev', 'Previous camera angle', 'tool', 16)}<button id="angleLabel" data-act="angles" title="Choose a camera angle" aria-controls="popup" aria-expanded="false">View 1 / ${rooms[state.room].views.length}</button>${tool('nextAngle', 'next', 'Next camera angle', 'tool', 16)}</div>`;
+    left = `<div class="float-bar camera-angles">${tool('prevAngle', 'prev', 'Previous camera angle', 'tool', 16)}<button id="angleLabel" data-act="angles" title="Choose a camera angle" aria-controls="popup" aria-expanded="false">Free view</button>${tool('nextAngle', 'next', 'Next camera angle', 'tool', 16)}</div>`;
     left += `<button class="float-button seat-trigger" data-act="seats" aria-label="Take a seat" title="Take a seat" aria-haspopup="true" aria-pressed="false">${icon('chair', 19)}<span>Sit down</span></button><div class="float-bar" id="seatBadge" hidden></div>`;
     if (!state.mini && !mobile.matches) left += tool('showMap', 'map', 'Show map', 'float-button mini-open');
   } else if (!isPlan) {
-    middle = `<div class="float-bar scope"><button data-act="cutaway" aria-pressed="${state.mode === 'doll' && !view?.wholePlot}">Cutaway</button><button data-act="wholePlot" aria-pressed="${state.mode === 'doll' && view?.wholePlot}">Plot</button><button data-mode="exterior" aria-pressed="${state.mode === 'exterior'}">Exterior</button>${tool('fit', 'fit', 'Reset view', 'tool', 17)}</div>`;
+    middle = `<div class="float-bar scope"><button data-act="cutaway" aria-pressed="${state.mode === 'doll' && !view?.wholePlot}">Cutaway</button><button data-act="wholePlot" aria-pressed="${state.mode === 'doll' && view?.wholePlot}">Whole plot</button><button data-mode="exterior" aria-pressed="${state.mode === 'exterior'}">Exterior</button>${tool('fit', 'fit', 'Reset view', 'tool', 17)}</div>`;
   } else planTools();
   const floats = mobile.matches
     ? `<button type="button" class="float-button compact-menu" data-act="sceneMenu" aria-label="More view tools" aria-expanded="false" aria-controls="popup">${icon('more', 20)}</button>
     ${walk ? tool('eye', 'eye', 'Eye height and camera controls', 'float-button quick-eye') : ''}`
-    : `<div class="scene-right">${tool('full', document.fullscreenElement ? 'shrink' : 'expand', 'Toggle fullscreen')}${tool('photo', isPlan ? 'photo' : 'download', 'Download image')}${!isPlan ? tool('hidePanel', 'panel', 'Hide options (H)') : ''}</div>
+    : `<div class="scene-right">${tool('full', document.fullscreenElement ? 'shrink' : 'expand', 'Toggle fullscreen')}${isPlan ? tool('photo', 'download', 'Download plan') : ''}${!isPlan ? tool('hidePanel', 'panel', 'Hide options (H)') : ''}</div>
     <div class="scene-zoom">${walk ? tool('eye', 'eye', 'Eye height and camera controls') : ''}<div class="float-bar zoom">${tool('zoomIn', 'plus', 'Zoom in', 'tool', 18)}<i></i>${tool('zoomOut', 'minus', 'Zoom out', 'tool', 18)}</div>${tool('help', 'help', 'Controls and help (?)')}</div>`;
   const quality = isPlan
     ? ''
-    : `<button type="button" class="float-button quality" data-act="quality" id="quality" aria-label="Photo view" aria-pressed="false">${icon('aperture', 17)}<span>Photo view</span></button>`;
+    : `<button type="button" class="float-button quality" data-act="photoMenu" id="quality" aria-label="Photo" aria-expanded="false" aria-controls="popup">${icon('photo', 17)}<span>Photo</span></button>`;
   lastSeat = '';
-  toolArea.innerHTML =
-    left +
-    middle +
-    floats +
-    quality +
-    (isPlan
-      ? ''
-      : `<button class="float-button print-trigger" data-act="render" title="Render a high-resolution photo" aria-label="Render a photo">${icon('photo', 18)}<span>Render</span></button>`);
+  toolArea.innerHTML = left + middle + floats + quality;
   photoStatus(view?.photo, view?.passes);
   if (inspecting) refreshSightline();
   mapUI();
@@ -693,6 +766,10 @@ function dismissTip() {
 }
 function currentRoom(r) {
   if (!Object.hasOwn(rooms, r)) return;
+  if (r !== state.room && state.panel === 'item' && !state.editing) {
+    state.selected = null;
+    state.panel = 'room';
+  }
   state.room = r;
   if (state.panel === 'room' || state.panel === 'designs') renderPanel(state.panel === 'designs');
   mapUI();
@@ -713,10 +790,16 @@ function sunMenu(n, activate = false) {
     chooseLighting({ date: now.date, minute: presetMinutes[state.time] ?? 720 });
     n = top.querySelector('.day');
   }
-  if (isStudy(state.time)) {
-    menu(n, sunlight.create(state.time, timeList(state)) + weatherList(state, view?.wind));
-    if (!popup.hidden) sunlight.start();
-  } else menu(n, timeList(state) + weatherList(state, view?.wind));
+  const room = roomName(lightsRoom(state.room), state.d.cfg);
+  const study = isStudy(state.time);
+  const times = study ? sunlight.create(state.time, timeList(state)) : timeList(state);
+  menu(
+    n,
+    `<button class="menu-row open-lamps" data-act="lamps">${icon('bulb', 18)}<span>Room lights<small>${escape(room)}</small></span>${icon('next', 15)}</button><h4>Time of day</h4>` +
+      times +
+      weatherList(state, view?.wind),
+  );
+  if (study && !popup.hidden) sunlight.start();
 }
 function chooseLighting(i) {
   state.time = isStudy(i) ? localMinute(i) : i;
@@ -744,6 +827,7 @@ function apply(keep = true) {
     if (state.panel === 'item' && selected())
       state.room = roomAt(selected().x, selected().z, planFor(state.d.cfg).roomRects);
     editor.show(state.d, state.selected);
+    planTools();
   } else {
     // A comparison keeps both images on the same camera. Once a layout
     // is applied or undone, re-aim only if the selected seat moved.
@@ -787,7 +871,7 @@ function changeHistory(step) {
   apply(true);
   say(step < 0 ? 'Change undone' : 'Change restored');
 }
-function setOption(k, i, node) {
+function setOption(k, i, node, confirmed = false) {
   if (state.d.cfg[k] === i && !adjusted(state.d, k)) return;
   const next = changeOption(state.d, k, i);
   const obstacle = next.pieces.find((p) => conflict(p, next) && !conflict(p, state.d) && p.added);
@@ -815,7 +899,16 @@ function setOption(k, i, node) {
     );
     return;
   }
-  const keyboard = node?.matches(':focus-visible');
+  const warning = !confirmed && budgetWarning(state.d, next);
+  if (warning) {
+    modal('<h2>Reset budget details?</h2>' + warning + actions('Apply change', 'confirmOption'), 'review');
+    dialog.querySelector('[data-act=confirmOption]').onclick = () => {
+      dialog.close();
+      setOption(k, i, node, true);
+    };
+    return;
+  }
+  const keyboard = confirmed || node?.matches(':focus-visible');
   const rider = view?.seated?.id === 'ride.saddle';
   const shelf = onFoot() && state.room === 'living' && view?.vantage === 4 && k === 'seating';
   const recenter = onFoot() && view?.vantage >= 0 && ['rideLayout', 'bikeOffice'].includes(k);
@@ -854,6 +947,7 @@ const editor = createEditor(plan, {
   selected: (id) => {
     state.selected = id;
     state.panel = id ? 'item' : 'room';
+    planTools();
     if (id && selected()) state.room = roomAt(selected().x, selected().z, planFor(state.d.cfg).roomRects);
     renderPanel();
     if (mobile.matches) expandMobile(false);
@@ -904,6 +998,7 @@ function chooseAdd(k, copy = false) {
   if (onPlan()) editor.reveal(p);
   else {
     if (p.r !== state.room) goRoom(p.r);
+    if (onFoot() && !state.editing) view.findProduct(p, true);
     selectDirect(p.id);
   }
   say('Added ' + kindName(p).toLowerCase());
@@ -915,6 +1010,17 @@ function removePiece() {
   state.panel = 'room';
   commit({ ...state.d, pieces: state.d.pieces.filter((p) => p.id !== old.id) });
   say('Removed ' + kindName(old).toLowerCase() + '. Undo to bring it back.');
+}
+function nudgePiece(dx, dz) {
+  if (!selected()) return;
+  if (onPlan()) editor.nudge(dx, dz);
+  else {
+    const p = selected(),
+      angle = onFoot() ? -view.pos.yaw : view.view().orbit.heading;
+    const x = p.x + dx * Math.cos(angle) + dz * Math.sin(angle),
+      z = p.z - dx * Math.sin(angle) + dz * Math.cos(angle);
+    changePiece({ ...p, x: Math.round(x * 1000) / 1000, z: Math.round(z * 1000) / 1000 });
+  }
 }
 function rotatePiece(turn = 90) {
   const p = selected();
@@ -999,7 +1105,7 @@ function saveForm(index = -1) {
     );
   });
 }
-const { goRoom, setMode } = navigation({
+const { goRoom, setMode, switchView } = navigation({
   state,
   editor,
   viewer: () => view,
@@ -1041,13 +1147,10 @@ const shopping = shop({
     const piece = id && design.pieces.find((p) => p.id === id);
     if (onPlan() && piece) editor.reveal(piece);
     else if (onFoot() && piece) view.findProduct(piece, !!piece.added);
-    if (state.editing) selectDirect(id, field);
+    if (state.editing || (!onPlan() && piece)) selectDirect(id, field);
     if (field && !state.editing) {
       if (state.panel !== 'room') toRoom();
-      panel
-        .querySelector('[data-opt="' + field + '"]')
-        ?.closest('.field')
-        ?.scrollIntoView({ block: 'nearest' });
+      revealRoomField(panel.querySelector('[data-opt="' + field + '"]')?.closest('.field'));
     }
     if (mobile.matches) expandMobile(false);
     say(item.name + ' in ' + roomName(room, design.cfg).toLowerCase() + '. Undo to restore.');
@@ -1061,12 +1164,10 @@ const roomCopies = copyDialog({
   dialog,
   modal,
   key: store.copiesKey,
-  propose(version, preview) {
+  propose(version) {
     roomPreview = version;
-    if (preview) {
-      if (state.editing) setEditing(false);
-      compare('room-copy');
-    } else useVersion('room-copy');
+    if (state.editing) setEditing(false);
+    compare('room-copy');
   },
 });
 let viewDiff = null;
@@ -1114,7 +1215,7 @@ function useVersion(key, revisit = false) {
   if (!version) return;
   state.panel = 'room';
   state.selected = null;
-  store.change(version.d);
+  if (!revisit || !sameDesign(version.d, state.d)) store.change(version.d);
   if (revisit && validSpot(version.spot)) {
     const a = version.spot;
     state.room = a.room;
@@ -1145,15 +1246,40 @@ function useVersion(key, revisit = false) {
 }
 function shareDialog() {
   endCheck();
-  modal(`<h2>Share a copy</h2><p>Your copy opens in a browser with the current design, ${state.versions.length ? `all ${state.versions.length} local version${state.versions.length === 1 ? '' : 's'} and ${state.versions.length === 1 ? 'its note' : 'their notes'}` : 'any local versions you save before downloading'}. It includes the walkthrough, material samples and any budgets saved with those designs. Room copies, personal camera angles and apartment photos stay on this computer.</p>
-    <p class="details">Send the downloaded HTML file to share it. Copies stay separate. Import a copy to bring its versions into this browser.</p>
-    ${JSON.parse($('#vehicle').textContent) ? '<label class="plate-choice"><input type="checkbox" id="sharePlate"> Include the car’s registration number</label>' : ''}${actions('Download copy', 'doExport')}`);
+  const versions = state.versions
+    .map(
+      (v) =>
+        `<li><strong>${escape(v.name)}</strong> · ${money(spending(v.d).buy)} planned${v.note ? '<p>' + escape(v.note) + '</p>' : ''}</li>`,
+    )
+    .join('');
+  modal(
+    `<h2>Share or back up</h2>
+  <p>Each HTML download includes your design, measurements, viewpoint and current budget (${money(spending(state.d).buy)} planned). Room copies, personal camera collections and apartment photos stay on this device.</p>
+  ${JSON.parse($('#vehicle').textContent) ? '<label class="plate-choice"><input type="checkbox" id="sharePlate"> Include the car’s registration number</label>' : ''}
+  <section><h3>Current design only</h3><p>No saved versions, version notes or previous budgets.</p>
+  <button class="wide primary" data-act="doExport">Share current design</button></section>
+  ${
+    versions
+      ? `<section><h3>Full backup</h3><p>Also includes ${state.versions.length} saved ${state.versions.length === 1 ? 'version' : 'versions'} with notes, viewpoints and budgets.</p>
+  <details><summary>Included versions and notes</summary><ul>${versions}</ul></details>
+  <button class="wide secondary" data-act="backup">Back up all versions</button></section>`
+      : '<p>No saved versions yet. The current design is your full backup.</p>'
+  }`,
+    'export-options',
+  );
 }
-function exportCopy() {
-  const data = store.portable(original, view?.view(), !!$('#sharePlate')?.checked);
-  download(data, 'Hus 120 – ' + stamp() + '.html', 'text/html;charset=utf-8');
+function exportCopy(backup) {
+  const data = store.portable(original, view?.view(), {
+    includeRegistration: !!$('#sharePlate')?.checked,
+    backup,
+  });
+  download(
+    data,
+    'Hus 120 – ' + (backup ? 'Backup' : 'Design') + ' – ' + stamp() + '.html',
+    'text/html;charset=utf-8',
+  );
   dialog.close();
-  say('Downloaded an offline copy');
+  say(backup ? 'Downloaded a full backup' : 'Downloaded the current design');
 }
 const { planImage, photoTitle, cameraAllowed, composeShot, studioPrint, photograph } = photos({
   state,
@@ -1166,12 +1292,15 @@ const { planImage, photoTitle, cameraAllowed, composeShot, studioPrint, photogra
   checking: () => lab?.active,
   say,
 });
+let comparisonOpener;
 function closeCompare(load = false) {
   if (!state.compare) return;
   cancelComparison();
   if (dialog.open && dialog.classList.contains('review')) dialog.close();
   const k = state.compare;
+  const revisit = state.revisit;
   state.compare = null;
+  state.revisit = false;
   if (view && view.loaded !== state.d) {
     view.update(state.d, { keep: true });
     if (!onPlan()) view.draw();
@@ -1189,28 +1318,30 @@ function closeCompare(load = false) {
       say('Applied “' + chosen.name + '” · Undo to restore');
     } else renderPanel(true);
     if (mobile.matches) expandMobile(!load);
-  } else if (load) useVersion(k);
+  } else if (load) useVersion(k, revisit);
   else if (mobile.matches) expandMobile(true);
+  if (!load && comparisonOpener?.isConnected) comparisonOpener.focus({ preventScroll: true });
+  comparisonOpener = null;
 }
 function reviewChanges() {
   const v = proposal(state.compare);
   if (v) modal(changeList(state, v), 'review');
 }
 function reviewRoom(r) {
-  const key = state.compare;
+  const key = state.compare,
+    revisit = state.revisit;
   if (!key || !Object.hasOwn(rooms, r) || state.flat) return;
   dialog.close();
   closeCompare();
   goRoom(r, 0, true);
   state.panel = 'designs';
   renderPanel();
-  compare(key);
+  compare(key, revisit);
 }
 const { compare, cancel: cancelComparison } = comparison({
   state,
   viewer: () => view,
   editor,
-  mobile,
   planImage,
   proposal,
   closeCompare,
@@ -1232,14 +1363,13 @@ function mapClick(e) {
     z = lotBox.Z - ((e.clientX - area.left) / area.width) * (lotBox.Z - lotBox.z);
   goRoom(roomAt(x, z, planFor(state.d.cfg).roomRects), 0, true);
 }
+function angleNames() {
+  const cfg = state.d.cfg;
+  return cameraNamesFor(state.room, cyclingRoom(cfg) === state.room, !cfg.cycleRoom && cfg.guestUse === 3);
+}
 function cameraList(n) {
   if (!view || !onFoot()) return;
-  const cfg = state.d.cfg;
-  const names = cameraNamesFor(
-    state.room,
-    cyclingRoom(cfg) === state.room,
-    !cfg.cycleRoom && cfg.guestUse === 3,
-  );
+  const names = angleNames();
   const items = names
     .map((name, i) => {
       const current = !view.seated && view.vantage === i;
@@ -1286,9 +1416,15 @@ function cameraMenu(n) {
     `<button data-eye="${value}" aria-pressed="${v.eye === value}">${label}</button>`;
   const toggle = (action, label, checked) =>
     `<button class="switch" data-act="${action}" role="switch" aria-checked="${checked}">${label}<i></i></button>`;
+  const preview = toggle('quality', 'Refine still previews', view.photo);
+  if (!onFoot() || state.panel === 'place') {
+    menu(n, `<div class="camera-menu">${preview}</div>`);
+    return;
+  }
   menu(
     n,
     `<div class="camera-menu">
+    ${preview}
     <label for="heightRange">${v.seat ? 'Seated eye height' : 'Eye height'} <output id="eyeValue">${cm} cm</output></label>
     <input id="heightRange" type="range" min="95" max="${v.seat ? 155 : 190}" step="1" value="${cm}">
     <div class="options segment">${v.seat ? preset(1.02, 'Low') + preset(1.15, 'Mid') + preset(1.25, 'High') : preset(1.11, 'Seated') + preset(walkEye, 'Walking') + preset(1.72, 'Tall')}</div>
@@ -1332,7 +1468,9 @@ popup.addEventListener('input', (e) => {
 });
 const action = {
   everyday: () => beginCheck(),
-  endCheck,
+  checks: checkMenu,
+  checkPrivacy: () => showPlace(privacyViews.find((v) => v.room === state.room)?.id || 'parking'),
+  endCheck: () => endCheck(true),
   reviewCheck,
   keepCheck,
   project: () => modal(projectInfo(state), 'about'),
@@ -1417,6 +1555,12 @@ const action = {
   },
   sceneMenu,
   eye: cameraMenu,
+  photoMenu,
+  cameraSettings: () => {
+    cameraMenu(byId('quality'));
+    popup.querySelector('[data-act=quality]')?.focus({ preventScroll: true });
+  },
+  saveAngle: () => cameras.pin(),
   seats: seatMenu,
   seatPrivacy: () => seatPrivacy(view?.seated),
   rise: leaveSeat,
@@ -1458,7 +1602,7 @@ const action = {
   quality: () => {
     view.quality(!view.photo);
     save();
-    say(view.photo ? 'Photo view refines the light when you pause' : 'Quick previews on');
+    say(view.photo ? 'Previews sharpen when you pause' : 'Quick previews on');
   },
   album: () => cameras?.open(),
   render: studioPrint,
@@ -1470,6 +1614,7 @@ const action = {
     toRoom();
     controls();
     expandMobile(false);
+    top.querySelector('.day')?.focus({ preventScroll: true });
   },
   place: () => showPlace(),
   placeDone: () => quitPlace(true),
@@ -1499,14 +1644,19 @@ const action = {
     editControls();
   },
   designs: listDesigns,
-  toRoom: () => toRoom(),
+  toRoom: () => {
+    const fromList = inspectedRoom === state.room;
+    toRoom();
+    if (fromList) expandMobile(true);
+  },
   finishPiece: () => {
-    if (onPlan()) editor.select(null);
-    else toRoom();
-    expandMobile(false);
+    const fromList = inspectedRoom === state.room;
+    toRoom();
+    expandMobile(fromList);
   },
   export: shareDialog,
-  doExport: exportCopy,
+  doExport: () => exportCopy(false),
+  backup: () => exportCopy(true),
   import: () => $('#importCopy').click(),
   changes: reviewChanges,
   closeCompare: () => closeCompare(false),
@@ -1517,6 +1667,16 @@ const action = {
     save();
     header();
     renderPanel();
+  },
+  inspectPiece: () => {
+    const piece = state.d.pieces.find((p) => p.id === panel.querySelector('#roomPiece').value);
+    if (!piece) return;
+    if (onPlan() && editor.mode === 'measure') editor.setTool('move');
+    inspectedRoom = state.room;
+    if (onPlan()) editor.reveal(piece);
+    else selectDirect(piece.id);
+    expandMobile(true);
+    panel.querySelector('.sub-head button')?.focus({ preventScroll: true });
   },
   arrange: () => setMode('plan'),
   resetRoom: undoReset,
@@ -1534,6 +1694,7 @@ const action = {
     if (selected()) chooseAdd(selected().k, true);
   },
   delete: removePiece,
+  planMenu: (n) => menu(n, planCommands(true), 'left'),
   plot: (n) =>
     menu(
       n,
@@ -1596,6 +1757,19 @@ document.addEventListener('click', (e) => {
   if (lab?.active && lab.button(n)) return;
   if (lamps.button(n)) return;
 
+  if (a.check) return beginCheck(a.check);
+  if (a.nudge !== undefined) {
+    const step = e.shiftKey ? 0.01 : 0.05;
+    const [dx, dy] = [
+      [-step, 0],
+      [0, -step],
+      [0, step],
+      [step, 0],
+    ][a.nudge];
+    nudgePiece(dx, dy);
+    panel.querySelector(`[data-nudge="${a.nudge}"]`)?.focus({ preventScroll: true });
+    return;
+  }
   if (a.viewDiff) {
     compareHere(a.viewDiff);
     return;
@@ -1610,15 +1784,25 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (a.act && action[a.act]) {
+    const restore =
+      !e.detail && panel.contains(n) && ['rotate', 'rotateLeft', 'rotateRight', 'copy'].includes(a.act);
+    const planCommand = !e.detail && ['measure', 'clearMeasure', 'clearance', 'labels'].includes(a.act);
     action[a.act](n, e);
+    if (planCommand) {
+      const control = narrowPlan.matches ? 'planMenu' : a.act;
+      $('#planTools [data-act="' + control + '"]')?.focus({ preventScroll: true });
+    }
+    if (restore) panel.querySelector(`[data-act="${a.act}"]`)?.focus({ preventScroll: true });
     return;
   }
   if (a.mode) {
-    setMode(a.mode);
+    switchView(a.mode);
+    if (!e.detail) document.querySelector(`button[data-mode="${a.mode}"]`)?.focus({ preventScroll: true });
     return;
   }
   if (a.room) {
     goRoom(a.room, 0, false);
+    if (!e.detail && popup.contains(n)) panel.querySelector('.roomTitle')?.focus({ preventScroll: true });
     return;
   }
   if (a.jump) {
@@ -1662,14 +1846,15 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (a.revisit) {
-    useVersion(a.revisit, true);
-    return;
-  }
-  if (a.load) {
-    useVersion(a.load);
+    if (sameDesign(resolve(a.revisit).d, state.d)) useVersion(a.revisit, true);
+    else {
+      comparisonOpener = n;
+      compare(a.revisit, true);
+    }
     return;
   }
   if (a.compare) {
+    comparisonOpener = n;
     compare(a.compare);
     return;
   }
@@ -1745,9 +1930,10 @@ document.addEventListener('keydown', (e) => {
   if (key === 'escape') {
     if (view?.direct.cancel()) return;
     if (state.compare) closeCompare();
-    else if (!popup.hidden) closeMenu();
-    else if (lab?.active) endCheck();
+    else if (!popup.hidden) closeMenu(true);
+    else if (lab?.active) endCheck(true);
     else if (state.panel === 'place') quitPlace(true);
+    else if (state.panel === 'lamps') action.lampDone();
     else if (view?.seated) leaveSeat();
     else if (state.collapsed) collapse(false);
     else if (onPlan() && editor.mode === 'measure') editor.setTool('move');
@@ -1772,7 +1958,7 @@ document.addEventListener('keydown', (e) => {
   }
   if (mod || e.altKey) return;
   if (['1', '2', '3'].includes(key)) {
-    setMode(['walk', 'doll', 'plan'][+key - 1]);
+    switchView(['walk', 'doll', 'plan'][+key - 1]);
     return;
   }
   if (key === 'h') {
@@ -1806,14 +1992,7 @@ document.addEventListener('keydown', (e) => {
       const step = e.shiftKey ? 0.01 : 0.05;
       const dx = (+(key === 'arrowright') - +(key === 'arrowleft')) * step,
         dz = (+(key === 'arrowdown') - +(key === 'arrowup')) * step;
-      if (onPlan()) editor.nudge(dx, dz);
-      else {
-        const p = selected(),
-          angle = onFoot() ? -view.pos.yaw : view.view().orbit.heading;
-        const x = p.x + dx * Math.cos(angle) + dz * Math.sin(angle),
-          z = p.z - dx * Math.sin(angle) + dz * Math.cos(angle);
-        changePiece({ ...p, x: Math.round(x * 1000) / 1000, z: Math.round(z * 1000) / 1000 });
-      }
+      nudgePiece(dx, dz);
     }
     return;
   }
@@ -1905,6 +2084,7 @@ window.addEventListener('pagehide', () => {
   if (document.body.dataset.ready) save();
 });
 function ready() {
+  storageStatus();
   $('#loading').hidden = true;
   top.inert = panel.inert = toolArea.inert = false;
   document.body.dataset.ready = 'true';
@@ -1974,12 +2154,17 @@ function enterRide() {
   if (!onFoot()) setMode('walk');
   pickSeat('ride.saddle');
 }
+function revealRoomField(target) {
+  if (!target) return;
+  const section = target.closest('details');
+  if (section) section.open = true;
+  const scroll = panel.querySelector('.scroll');
+  scroll.scrollTop += target.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 12;
+}
 function revealShelves() {
   const target =
     panel.querySelector('.furnish-view') || panel.querySelector('[data-opt="shelving"]')?.closest('.field');
-  if (target)
-    panel.querySelector('.scroll').scrollTop +=
-      target.getBoundingClientRect().top - panel.querySelector('.scroll').getBoundingClientRect().top - 9;
+  revealRoomField(target);
 }
 // A deep link can focus a layout and offer the missing pieces. Only the
 // visitor can accept a change to an existing draft. Every offer is undoable.
@@ -2076,13 +2261,15 @@ function linkedAngle() {
   return ex ? sofaViewIndex(ex.room) : location.hash === '#sweef' ? sofaViewIndex('living') : 0;
 }
 function revealSofaOptions(room) {
-  if (!room && (!linkedAngle() || !['living', 'guest'].includes(state.room))) return;
+  if (
+    !room &&
+    (location.hash === '#furnishings' || !linkedAngle() || !['living', 'guest'].includes(state.room))
+  )
+    return;
   const target = panel
     .querySelector((room || state.room) === 'guest' ? '[data-opt="guestUse"]' : '[data-opt="sofaModel"]')
     ?.closest('.field');
-  if (target)
-    panel.querySelector('.scroll').scrollTop +=
-      target.getBoundingClientRect().top - panel.querySelector('.scroll').getBoundingClientRect().top - 16;
+  revealRoomField(target);
 }
 function linkedTools() {
   if (!dialog.open && location.hash === '#breeze' && view) {

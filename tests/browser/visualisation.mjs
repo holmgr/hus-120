@@ -1,3 +1,4 @@
+import { revealOption } from './room-section.mjs';
 // Run against the unseeded standalone release. Exercise the same
 // controls that are exposed to visitors, including a real downloaded PNG.
 import { launchBrowser } from './launch.mjs';
@@ -36,8 +37,8 @@ try {
   const current = () => p.evaluate(() => JSON.parse(localStorage.getItem('hus120.demo.planner.v1.main')));
   async function ready() {
     await p.waitForSelector('body[data-ready=true]', { state: 'attached', timeout: 85000 });
-    assert.equal(await p.locator('#vehicle').textContent(), '""');
-    assert.equal(await p.locator('#seed').textContent(), 'null');
+    assert.equal(JSON.parse(await p.locator('#vehicle').textContent()), '');
+    assert.equal(JSON.parse(await p.locator('#seed').textContent()), null);
     assert.deepEqual(errors, []);
   }
 
@@ -106,9 +107,10 @@ try {
     await action('time');
     await click('[data-weather="2"]');
     assert.equal((await current()).weather, 2);
+    await action('photoMenu');
     await action('render');
     await click('[data-quality=studio]');
-    await click('summary');
+    await click('.print-panel summary');
     await p.selectOption('#photo-format', '0.8');
     await p.fill('#photo-ev', '0.5');
     await p.fill('#photo-heat', '25');
@@ -183,6 +185,7 @@ try {
     assert.equal((await current()).weather, 2);
     if (compact && !(await p.locator('body').evaluate((n) => n.classList.contains('expanded'))))
       await action('mobile');
+    await revealOption(p, '[data-opt=upholstery]');
     await click('[data-opt="upholstery"][data-val="2"]');
     await p.waitForTimeout(3600);
     await p.keyboard.press('p');

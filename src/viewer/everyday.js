@@ -23,12 +23,10 @@ export function checkFor(room, d) {
   return 'doors';
 }
 export function checkEntry(s) {
-  if (s.mode !== 'walk' || s.flat) return '';
-  const key = checkFor(s.room, s.d),
-    [, title, glyph] = checks[key];
-  return `<button type="button" class="check-entry" data-act="everyday" aria-label="Try the space · ${title}">
-    ${icon(glyph, 19)}<span>${title}</span>${icon('next', 16)}
-  </button>`;
+  if (s.flat) return '';
+  const [, title, glyph] = checks[checkFor(s.room, s.d)];
+  return `<div class="check-entry"><button data-act="everyday">${icon(glyph, 17)}${title}</button>
+    <button data-act="checks" aria-controls="popup" aria-expanded="false">Checks ${icon('down', 14)}</button></div>`;
 }
 const doorCameras = {
   front: ['front', 2.032, 13.83, 3.019, 11.132, 1.04, 1.537, 65],
@@ -237,6 +235,8 @@ export function createChecks({ s, view, panel, render, notify, expand }) {
     else refresh();
   }
   function refresh() {
+    const result = panel.querySelector('.check-body [data-detail]');
+    if (result) panel.querySelector('.test-result').prepend(result);
     if (demo) return demo.refresh();
     if (!rig) return;
     const active = rig.get(id),
@@ -267,8 +267,8 @@ export function createChecks({ s, view, panel, render, notify, expand }) {
     const label = checks[key][0];
     const offer = demo?.design && !sameDesign(demo.design, s.d);
     return `<div class="room-head check-heading">
-      <button class="circle" data-act="endCheck" aria-label="Back to room">${icon('back', 17)}</button>
-      <div><small>Try the space</small><label>${escape(label)}${icon('down', 17)}
+
+      <div><small>Temporary test</small><label>${escape(label)}${icon('down', 17)}
         <select data-experiment aria-label="Choose an everyday check">${Object.entries(checks)
           .map(
             ([k, [name]]) => `<option value="${k}" ${k === key ? 'selected' : ''}>${escape(name)}</option>`,
@@ -279,7 +279,10 @@ export function createChecks({ s, view, panel, render, notify, expand }) {
       <button class="mobileToggle" data-act="mobile" aria-label="Toggle options">${icon('up')}</button>
       </div>
       <div class="scroll"><div class="check-body">${demo ? demo.html() : partControls()}
-      ${offer ? `<button data-act="reviewCheck" class="wide secondary keep-layout">Use this layout ${icon('next', 16)}</button>` : ''}</div></div>`;
+      </div></div>
+      <div class="test-result"><div>
+      <button class="secondary" data-act="endCheck">Return without applying</button>
+      ${offer ? '<button data-act="reviewCheck" class="primary">Review changes</button>' : ''}</div></div>`;
   }
   function partControls() {
     const tabs = [...new Set(rig.all.map((p) => p.spec.group))];
