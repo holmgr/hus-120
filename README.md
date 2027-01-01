@@ -1,5 +1,7 @@
 # Hus 120
 
+**[Open the live Hus 120 planner](https://holmgr.github.io/hus-120/)**
+
 Build Hus 120 and open `studio/release/index.html` in a browser. A WebGL 2 browser can show the walkthrough and dollhouse. The floor plan remains editable without 3D support.
 
 For static hosting, serve `studio/release/index.html` and `studio/release/sofas.html` in the same directory. The walkthrough, furniture editing, local saves and sofa comparison work there. Partner sharing requires a separately configured server.
