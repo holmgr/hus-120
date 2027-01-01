@@ -2,6 +2,7 @@ import { keys, rooms } from '../house/site.js';
 import { offer, products, priceDate, wallRun } from '../furniture/products.js';
 import {
   states,
+  tidyBudget,
   lines,
   finishLabel,
   spending,
@@ -43,6 +44,15 @@ const named = (r, cfg) =>
   (r === 'study' && cfg.cycleRoom ? ' · Bedroom 2' : r === 'guest' && cfg.cycleRoom ? ' · Bedroom 3' : '');
 const numberInput = (field, label, value, min = 0, max = maxUnit) =>
   `<label>${label}<input type="number" inputmode="numeric" name="${field}" value="${value}" min="${min}" max="${max}" required step="1"></label>`;
+export function budgetWarning(current, next) {
+  const rows = current.cfg.budget?.rows;
+  if (!rows?.length) return '';
+  const reconciled = tidyBudget(next);
+  const kept = new Set(reconciled.cfg.budget?.rows.map((r) => r.id));
+  const lost = rows.filter((r) => !kept.has(r.id));
+  if (!lost.length) return '';
+  return `<p class="cost-reset" role="status">This change resets these prices and purchase decisions.${lost.map((r) => `<br><b>${esc(nameOf(r))}</b> · ${esc(roomName(r.room, current.cfg))} · ${money(r.unit)} · ${states[r.state]}`).join('')}<br>Planned total · ${money(spending(current).buy)} → ${money(spending(reconciled).buy)}</p>`;
+}
 export function alternatives(d, p) {
   return refs.filter((k) => targets(d, k, p.r).some((v) => v.id === p.id));
 }
@@ -133,8 +143,9 @@ export function shop({ dialog, s, modal, commit, placed, locate }) {
     }
   }
   const alert = () => '<p role="alert" data-shop-error hidden></p>';
-  function redraw() {
+  function redraw(focusSelector) {
     const tab = page === 'browse' ? 'browse' : 'budget';
+    const replacing = body().hasChildNodes();
     body().innerHTML = `<header class="shop-head">
         <h2>${icon('catalogue', 23)}Furniture &amp; finishes</h2>
         <div class="shop-tabs" role="group" aria-label="Furniture and budget">
@@ -148,6 +159,10 @@ export function shop({ dialog, s, modal, commit, placed, locate }) {
       body()
         .querySelector('.shop-categories [aria-pressed=true]')
         ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (replacing) {
+      const target = body().querySelector(focusSelector || '.shop-back');
+      (target || body().querySelector('.shop-tabs [aria-pressed=true]')).focus();
+    }
   }
   function gallery() {
     return `<section class="shop-shelf">
@@ -212,13 +227,32 @@ export function shop({ dialog, s, modal, commit, placed, locate }) {
     target = (list.find((v) => v.id === focusId) || list[0])?.id || '';
     page = 'browse';
     form = null;
-    redraw();
+    redraw(r ? '[name=destination]' : '.shop-back');
+  }
+  function resetNotice() {
+    const rows = s.d.cfg.budget?.rows;
+    if (!rows?.some((r) => !r.id.startsWith('m:'))) return '';
+    let preview;
+    try {
+      preview = placeProduct(s.d, sku, variant, room, target);
+    } catch {
+      // The placement action reports unavailable space.
+      return '';
+    }
+    return budgetWarning(s.d, preview.d);
   }
   function detail() {
     const p = offer(sku, variant),
       wall = p.paint && wallRun(s.d.cfg, room),
       choices = targets(s.d, sku, room);
     const controls = p.k || p.paint;
+    const chosen = choices.find((v) => v.id === target);
+    const destination = roomName(room, s.d.cfg).toLowerCase();
+    const placement = p.paint
+      ? 'Apply to ' + destination + ' wall'
+      : chosen
+        ? 'Replace ' + (chosen.sku ? kindName(chosen) : kindName(chosen).toLowerCase())
+        : 'Add to ' + destination;
     const parts = p.parts
       .map(
         (a) =>
@@ -242,10 +276,11 @@ export function shop({ dialog, s, modal, commit, placed, locate }) {
           </div>
           ${wall ? `<div class="cut-sheet">${dimension(wall.width)} wide × ${dimension(wall.height)} high<br><b>${countLabel(wall.qty, 'panel')} · ${money(wall.qty * p.price)}</b>${wall.strips !== wall.qty ? ' · two cuts per panel' : ''}</div>` : ''}
           ${p.shape === 'sofa' || p.k === 'stringshelf' ? '<p class="finish-note">Changes the ' + (p.shape === 'sofa' ? 'shared upholstery preview' : 'finish of all String shelves') + '.</p>' : ''}
+          ${controls ? resetNotice() : ''}
           ${alert()}
-          <div class="shop-actions">${controls ? `<button class="wide primary" data-shop="place">${icon('doll', 17)}${p.paint ? 'Apply to wall' : target ? 'Swap in room' : 'Place in room'}</button>` : ''}
-          <button class="wide ${controls ? 'secondary' : 'primary'}" data-shop="list">${icon('plus', 17)}${controls ? 'Budget only' : 'Add to budget'}</button></div>
-          <p class="shop-small">${controls ? (p.k === 'sinnerlig' && target === 'lamp' ? 'Your original floor lamp starts as already owned.' : 'New items start as undecided. Changing product or finish resets its price and purchase decision.') : 'Budget accessory only. No extra object appears in 3D.'}</p>
+          <div class="shop-actions">${controls ? `<button class="wide primary" data-shop="place">${icon('doll', 17)}${esc(placement)}</button>` : ''}
+          <button class="wide ${controls ? 'secondary' : 'primary'}" data-shop="list">${icon('plus', 17)}Add to budget only</button></div>
+          <p class="shop-small">${controls ? (p.k === 'sinnerlig' && target === 'lamp' ? 'Your original floor lamp starts as already owned.' : 'New items start as undecided.') : 'Budget accessory only. No extra object appears in 3D.'}</p>
           <div class="retail-links">
             ${p.parts.length > 1 ? '<h3>Included parts</h3><ul>' + parts + '</ul>' : link(p.url, 'View product') + (p.guide ? ' ' + link(p.guide, 'Check prices') : '')}
             <p>Swedish reference prices · ${priceDate}. Check stock and the final price with the seller. Rendered colours are approximate.</p>
@@ -451,6 +486,7 @@ export function shop({ dialog, s, modal, commit, placed, locate }) {
   }
   function choose(action) {
     if (action === 'browse' || action === 'all') {
+      const previousProduct = sku;
       if (action === 'all') {
         query = '';
         category = 'All';
@@ -461,7 +497,7 @@ export function shop({ dialog, s, modal, commit, placed, locate }) {
       form = null;
       sku = null;
       page = 'browse';
-      redraw();
+      redraw(previousProduct ? `[data-product="${previousProduct}"]` : '.shop-tabs [data-shop=browse]');
     } else if (action === 'budget') selectBudget();
     else if (action === 'clearFilters') {
       statusFilter = roomFilter = '';
@@ -499,7 +535,7 @@ export function shop({ dialog, s, modal, commit, placed, locate }) {
     else if (action === 'compare') compare();
     else if (action === 'planned' || action === 'possibilities') {
       possible = action === 'possibilities';
-      redraw();
+      redraw(`[data-shop="${action}"]`);
     } else if (action === 'csv')
       download(exportList(s.d), 'Hus 120 – Budget – ' + stamp() + '.csv', 'text/csv;charset=utf-8');
   }
@@ -520,7 +556,7 @@ export function shop({ dialog, s, modal, commit, placed, locate }) {
     if (data.category) {
       scroll = 0;
       category = data.category;
-      redraw();
+      redraw('.shop-categories [aria-pressed=true]');
     }
     if (data.product) {
       scroll = body().querySelector('.shop-main').scrollTop;
@@ -528,12 +564,12 @@ export function shop({ dialog, s, modal, commit, placed, locate }) {
     }
     if (data.variant !== undefined) {
       variant = +data.variant;
-      redraw();
+      redraw('.shop-swatch [aria-pressed=true]');
     }
     if (data.shop) choose(data.shop);
     if (data.filter) {
       statusFilter = statusFilter === data.filter ? '' : data.filter;
-      redraw();
+      redraw(`[data-filter="${data.filter}"]`);
     }
     if (data.price)
       openForm(
@@ -545,10 +581,7 @@ export function shop({ dialog, s, modal, commit, placed, locate }) {
       costScroll = body().querySelector('.shop-main').scrollTop;
       commit(updateLine(s.d, id, { state: data.status }), 'budget');
       notice = '';
-      redraw();
-      body()
-        .querySelector('[data-line="' + id + '"] [data-status="' + data.status + '"]')
-        ?.focus({ preventScroll: true });
+      redraw(`[data-line="${id}"] [data-status="${data.status}"]`);
     }
     if (form) priceTotal();
   });
@@ -567,21 +600,21 @@ export function shop({ dialog, s, modal, commit, placed, locate }) {
     if (name === 'destination') product(sku, value, variant);
     if (name === 'target') {
       target = value;
-      redraw();
+      redraw('[name=target]');
     }
     if (name === 'rooms') {
       roomFilter = value;
       costScroll = 0;
-      redraw();
+      redraw('[name=rooms]');
     }
     if (name === 'status') {
       statusFilter = value;
       costScroll = 0;
-      redraw();
+      redraw('[name=status]');
     }
     if (name === 'compareVersion') {
       version = +value;
-      redraw();
+      redraw('[name=compareVersion]');
     }
   });
   return { open };

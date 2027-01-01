@@ -1,4 +1,4 @@
-import { measurements, measureByKey, surveyKey, measurement, endpoints } from '../house/survey.js';
+import { measurements, measureByKey, surveyKey, measurement, endpoints, planFor } from '../house/survey.js';
 import { withMeasurements, conflict, kindName } from './design.js';
 import { linework } from './drawing.js';
 import { icon, escape } from '../ui/icons.js';
@@ -63,6 +63,17 @@ function section(d, k) {
       <rect x="-1.37" y="-.408" width="2.74" height=".816" rx=".286" fill="#184e3e" stroke="white" stroke-width=".036"/>
       <text y=".145" fill="white" text-anchor="middle" font-size=".428" font-weight="720">${cm(Math.round(value * 1000))} cm</text>
     </g></svg>`;
+}
+export function parkingLabel(c) {
+  const bay = planFor(c).parking;
+  const width = cm(Math.round((bay.X - bay.x) * 1000));
+  const length = cm(Math.round((bay.Z - bay.z) * 1000));
+  const { bayWidth, bayLength } = c.survey || {};
+  let source = 'Plan';
+  if (bayWidth && bayLength) source = 'Measured';
+  else if (bayWidth) source = 'Width measured';
+  else if (bayLength) source = 'Length measured';
+  return `Parking bay · ${width} × ${length} cm · ${source}`;
 }
 export function parkingNote(c) {
   const width = measurement(c, 'bayWidth'),

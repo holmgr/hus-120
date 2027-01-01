@@ -36,8 +36,8 @@ try {
   const current = () => p.evaluate(() => JSON.parse(localStorage.getItem('hus120.demo.planner.v1.main')));
   async function ready() {
     await p.waitForSelector('body[data-ready=true]', { state: 'attached', timeout: 85000 });
-    assert.equal(await p.locator('#vehicle').textContent(), '""');
-    assert.equal(await p.locator('#seed').textContent(), 'null');
+    assert.equal(JSON.parse(await p.locator('#vehicle').textContent()), '');
+    assert.equal(JSON.parse(await p.locator('#seed').textContent()), null);
     assert.deepEqual(errors, []);
   }
 
@@ -53,7 +53,8 @@ try {
   await p.waitForSelector('#roomForm', { timeout: 4400 });
   await p.fill('[data-copy-name]', 'By the window');
   await click('#roomForm button[type=submit]');
-  assert.equal(await p.locator('[data-use-room]').count(), 1);
+  assert.equal(await p.locator('[data-compare-room]').count(), 1);
+  assert.ok(await p.isVisible('.room-choice :focus'), 'Focus the newly saved room copy');
   await action('close');
   await click('[data-opt="seating"][data-val="1"]');
   await action('rooms');
@@ -65,20 +66,25 @@ try {
   await action('rooms');
   await click('[data-room="living"]');
   await action('roomCopies');
-  assert.equal(await p.locator('[data-use-room]').count(), 1);
+  assert.equal(await p.locator('[data-compare-room]').count(), 1);
   await click('[data-compare-room]');
   await p.waitForSelector('#compareLayer input[type=range]');
   await action('closeCompare');
   await action('roomCopies');
-  await click('[data-use-room]');
+  await click('[data-compare-room]');
+  await action('useCompare');
   assert.equal((await current()).d.cfg.seating, 0);
   assert.equal((await current()).d.cfg.dining, 1);
   await action('undo');
   assert.equal((await current()).d.cfg.seating, 1);
   await action('roomCopies');
   await click('[data-remove-room]');
+  assert.ok(await p.isVisible('[data-keep-room]:focus'), 'Focus Cancel before deleting a room copy');
+  await p.keyboard.press('Enter');
+  assert.ok(await p.isVisible('[data-remove-room]:focus'), 'Cancel returns to the same copy');
+  await click('[data-remove-room]');
   await click('[data-confirm-room]');
-  assert.equal(await p.locator('[data-use-room]').count(), 0);
+  assert.equal(await p.locator('[data-compare-room]').count(), 0);
   await action('close');
   assert.deepEqual(errors, []);
   console.log('copies passed', { compact, safari, flat });

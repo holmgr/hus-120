@@ -96,8 +96,8 @@ try {
   await p.goto(base.href + '?test=everyday#try-kitchen', { timeout: 44000 });
   await p.waitForSelector('body[data-ready=true]', { state: 'attached', timeout: 85000 });
   await check('kitchen');
-  assert.equal(await el('#vehicle').textContent(), '""');
-  assert.equal(await el('#seed').textContent(), 'null');
+  assert.equal(JSON.parse(await el('#vehicle').textContent()), '');
+  assert.equal(JSON.parse(await el('#seed').textContent()), null);
   assert.equal(await p.evaluate(() => location.hash), '');
   const original = await current();
   assert.equal(original.room, 'kitchen');
@@ -228,7 +228,11 @@ try {
   assert.deepEqual((await current()).d, original.d);
   assert.equal((await current()).room, 'kitchen');
   console.log('Car planting obstruction, parking directions, all doors and unchanged design passed');
-  await action('everyday');
+  await action('checks');
+  assert.equal(await p.locator('#popup [data-check]').count(), 6);
+  assert.equal(await el('#popup [data-check]').getAttribute('data-check'), 'kitchen');
+  assert.ok(await p.isVisible('[data-act=checkPrivacy]'));
+  await click('[data-check=kitchen]');
   await check('kitchen');
   await p.keyboard.press('Escape');
   await p.waitForSelector('[data-page="room"]');
@@ -264,6 +268,15 @@ try {
     assert.deepEqual((await current()).d, original.d);
   }
   console.log('Optional layout review, cancel, apply and single-action Undo passed');
+  await click('#top [data-mode=plan]');
+  await action('checks');
+  await click('[data-check=sofa]');
+  await check('sofa');
+  await click('[data-extension="1"]');
+  await action('endCheck');
+  await p.waitForSelector('#viewer[data-mode=plan]');
+  assert.deepEqual((await current()).d, original.d);
+  await click('#top [data-mode=walk]');
   await entry('sofa');
   await click('[data-extension="2"]');
   await click('#top [data-mode="plan"]');
@@ -278,6 +291,22 @@ try {
   assert.deepEqual((await current()).d, original.d);
   assert.deepEqual(errors, []);
   console.log('All six links, mode change, reload and reset passed', process.argv.slice(2));
+  await action('rooms');
+  await click('#popup [data-room=front]');
+  await action('project');
+  await click('#dialog [data-act=measurements]');
+  await p.fill('[name=bayWidth]', '335,5');
+  await p.fill('[name=bayLength]', '512');
+  await click('#surveyForm [type=submit]');
+  assert.match(await text('.material-info'), /335\.5 × 512 cm · Measured/);
+  await action('everyday');
+  await check('car');
+  assert.match(await text('.sweep figcaption'), /335\.5 × 512 cm/);
+  await action('endCheck');
+  await action('undo');
+  await action('everyday');
+  assert.match(await text('.sweep figcaption'), /325 × 507 cm · Plan/);
+  assert.deepEqual(errors, []);
 } finally {
   await browser.close();
 }

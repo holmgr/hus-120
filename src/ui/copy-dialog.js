@@ -20,7 +20,7 @@ export function copyDialog({ dialog, modal, s, key, propose }) {
     confirming = null;
   const root = () => dialog.querySelector('.room-book');
   const current = () => list.filter((c) => areas.includes(c.room));
-  function store(records) {
+  function store(records, focusIndex) {
     list = records;
     try {
       localStorage.setItem(key, JSON.stringify(list));
@@ -30,6 +30,9 @@ export function copyDialog({ dialog, modal, s, key, propose }) {
     }
     confirming = null;
     render();
+    const headings = root().querySelectorAll('.room-choice h3');
+    const next = headings[Math.min(focusIndex, headings.length - 1)];
+    (next || root().querySelector('#roomName')).focus();
   }
   function card(copy, index) {
     const from = unpackRoom(copy);
@@ -46,7 +49,7 @@ export function copyDialog({ dialog, modal, s, key, propose }) {
     const count = copy.pieces.length;
     return `<article class="room-choice">
       <div class="room-thumbs">${areas.map((r) => picture(next || from, r)).join('')}</div>
-      <section><h3>${esc(copy.name)}</h3>
+      <section><h3 tabindex="-1">${esc(copy.name)}</h3>
         <p>${count} ${count === 1 ? 'piece' : 'pieces'} · ${money(buy)} planned</p>
         ${error ? `<p class="form-error">${esc(error)}</p>` : ''}
         <div class="room-actions">${
@@ -54,8 +57,7 @@ export function copyDialog({ dialog, modal, s, key, propose }) {
             ? `
           <button data-confirm-room="${index}" class="danger">Delete copy</button><button data-keep-room>Cancel</button>`
             : `
-          <button data-use-room="${index}" ${blocked ? 'disabled' : ''}>${same ? 'Current' : 'Apply'}</button>
-          <button data-compare-room="${index}" ${blocked ? 'disabled' : ''}>${icon('compare', 15)}Compare</button>
+          <button data-compare-room="${index}" ${blocked ? 'disabled' : ''}>${same ? 'Current' : icon('compare', 15) + 'Compare'}</button>
           <button data-remove-room="${index}" title="Delete copy" aria-label="Delete ${esc(copy.name)}">${icon('remove', 16)}</button>`
         }
         </div></section></article>`;
@@ -73,7 +75,7 @@ export function copyDialog({ dialog, modal, s, key, propose }) {
       ${!local ? '<p class="form-error">Storage is unavailable. Copies will be lost on reload.</p>' : ''}
       <div class="room-choices">${saved.slice(0, visible).map(card).join('')}</div>
       ${saved.length > visible ? '<button data-more-rooms class="wide secondary">Show more</button>' : ''}
-      <p class="fine room-tip">${icon('undo', 16)}Apply a copy and use Undo to go back. Use Share a copy to send the updated house.</p>`;
+      <p class="fine room-tip">${icon('undo', 16)}Apply a copy and use Undo to go back. Use Share current design to send the updated house.</p>`;
   }
   function fail(e) {
     const prompt = root().querySelector('[role=alert]');
@@ -88,8 +90,7 @@ export function copyDialog({ dialog, modal, s, key, propose }) {
       const copy = captureRoom(s.d, s.room, e.target.querySelector('[data-copy-name]').value);
       if (current().some((c) => c.name.toLowerCase() === copy.name.toLowerCase()))
         throw Error('Choose a different name for this copy.');
-      store([copy, ...list]);
-      dialog.scrollTop = 0;
+      store([copy, ...list], 0);
     } catch (err) {
       fail(err);
     }
@@ -98,14 +99,19 @@ export function copyDialog({ dialog, modal, s, key, propose }) {
     const button = e.target.closest('.room-book button:not([type=submit])');
     if (!button) return;
     const a = button.dataset,
-      saved = current();
+      saved = current(),
+      previous = saved.indexOf(confirming),
+      shown = visible;
     if ('removeRoom' in a) confirming = saved[a.removeRoom];
     else if ('confirmRoom' in a && saved[a.confirmRoom] === confirming)
-      return store(list.filter((c) => c !== confirming));
+      return store(
+        list.filter((c) => c !== confirming),
+        previous,
+      );
     else if ('keepRoom' in a) confirming = null;
     else if ('moreRooms' in a) visible += 6;
-    else if ('useRoom' in a || 'compareRoom' in a) {
-      const copy = saved[a.useRoom ?? a.compareRoom];
+    else if ('compareRoom' in a) {
+      const copy = saved[a.compareRoom];
       let d;
       try {
         d = restoreRoom(s.d, copy);
@@ -114,10 +120,13 @@ export function copyDialog({ dialog, modal, s, key, propose }) {
         return;
       }
       dialog.close();
-      propose({ name: copy.name, d }, 'compareRoom' in a);
+      propose({ name: copy.name, d });
       return;
     } else return;
     render();
+    if (confirming) root().querySelector('[data-keep-room]').focus();
+    else if ('keepRoom' in a) root().querySelector(`[data-remove-room="${previous}"]`).focus();
+    else root().querySelectorAll('.room-choice h3')[shown]?.focus();
   });
   return () => {
     if (local)

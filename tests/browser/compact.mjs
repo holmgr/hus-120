@@ -36,8 +36,8 @@ try {
   const current = () => p.evaluate(() => JSON.parse(localStorage.getItem('hus120.demo.planner.v1.main')));
   async function ready() {
     await p.waitForSelector('body[data-ready=true]', { state: 'attached', timeout: 85000 });
-    assert.equal(await p.locator('#vehicle').textContent(), '""');
-    assert.equal(await p.locator('#seed').textContent(), 'null');
+    assert.equal(JSON.parse(await p.locator('#vehicle').textContent()), '');
+    assert.equal(JSON.parse(await p.locator('#seed').textContent()), null);
     assert.deepEqual(errors, []);
   }
 
@@ -78,7 +78,7 @@ try {
       await p.evaluate(() => {
         const buttons = [
           ...document.querySelectorAll(
-            '#sceneTools :is(.camera-angles,.seat-trigger,.quality,.print-trigger,.compact-menu,.scope),#planTools:not([hidden])',
+            '#sceneTools :is(.camera-angles,.seat-trigger,.quality,.compact-menu,.scope),#planTools:not([hidden])',
           ),
         ].filter((n) => n.getClientRects().length);
         const bounds = buttons.map((n) => n.getBoundingClientRect());
@@ -132,7 +132,15 @@ try {
   await action('edit3d');
   assert.equal(await p.locator('[data-act=sceneMenu]:visible').count(), 0);
   await action('finishEdit');
-  await action('sceneMenu');
+  await action('photoMenu');
+  await action('cameraSettings');
+  assert.ok(await p.isVisible('[data-act=quality]:focus'));
+  await p.keyboard.press('Space');
+  assert.equal(await p.getAttribute('#quality', 'data-refining'), 'false');
+  await action('photoMenu');
+  const [png] = await Promise.all([p.waitForEvent('download'), action('photo')]);
+  assert.match(png.suggestedFilename(), /[.]png$/);
+  await action('photoMenu');
   await action('album');
   await p.waitForSelector('.album');
   await action('close');

@@ -237,7 +237,13 @@ test('Portable copies preserve notes, camera and versions, with undo independent
   assert.equal(now.d.cfg.dining, 1);
   const view = { eye: 1.72 },
     base = '<html><script type="application/json" id="seed">null</script></html>';
-  const copy = state.portable(base, view);
+  const shared = state.portable(base, view);
+  assert.deepEqual(
+    importCopy(shared).map((v) => v.note),
+    [''],
+  );
+  assert.ok(!shared.includes('At home'));
+  const copy = state.portable(base, view, { backup: true });
   assert.equal(copy.match(/<\/script>/g).length, 1);
   assert.ok(state.save(view));
   const parsed = doc(copy.match(/id="seed">(.+?)<\/script>/)[1]);
@@ -290,15 +296,15 @@ test('Import reads only exported design data, keeps new versions and ignores dup
   state.state.versions = [v];
   const base =
     '<html><script type="application/json" id="seed">null</script><script>unexpected()</script></html>';
-  const copy = state.portable(base, spot.view);
+  const copy = state.portable(base, spot.view, { backup: true });
   const imported = importCopy(copy);
   assert.equal(imported.length, 2);
   assert.deepEqual(imported[1], v);
   const extra = copy.replace('"spot":{', '"spot":{"frames":["unrelated"],');
   assert.deepEqual(importCopy(extra)[1], v);
   assert.deepEqual(importCopy(copy, imported), []);
-  assert.throws(() => importCopy(base), /Share a copy/);
-  assert.throws(() => importCopy(copy.replace('"sofa"', '"invalid id!"')), /Share a copy/);
+  assert.throws(() => importCopy(base), /Share or back up/);
+  assert.throws(() => importCopy(copy.replace('"sofa"', '"invalid id!"')), /Share or back up/);
 });
 test('Live gap guides include the chaise and ignore rugs', () => {
   const d = fresh();

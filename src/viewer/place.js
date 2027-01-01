@@ -236,6 +236,7 @@ export function placePanel(s, p, dusk = 0, cloth) {
                               ' the modelled hedge top.'
                             : 'Check the room in daylight and after dark.';
     study = `<div class="place-tabs">${pick('outside', 'Looking in', !p.reverse)}${pick('inside', 'Looking out', p.reverse)}</div>
+      <p class="sight-pair">${escape(p.reverse ? title : line.name)} → ${escape(p.reverse ? line.name : title)}</p>
       ${seatSelector(s.d, line)}
       <div class="place-result" data-sight-result data-blocked="${!!hit}" role="status"><b>${words}</b><span>${line.length.toFixed(1)} m</span><p>${hint}</p></div>
       <div class="privacy-figure">

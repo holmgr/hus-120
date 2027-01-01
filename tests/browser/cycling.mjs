@@ -1,3 +1,4 @@
+import { revealOption } from './room-section.mjs';
 // Run against an unseeded, public standalone build. No account or network.
 import { launchBrowser } from './launch.mjs';
 import assert from 'node:assert/strict';
@@ -37,6 +38,7 @@ try {
       };
     });
   const click = async (selector) => {
+    if (selector.startsWith('[data-opt')) await revealOption(page, selector);
     const loc = page.locator(selector).first();
     if (touch) await loc.tap();
     else await loc.click();

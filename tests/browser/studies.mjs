@@ -40,8 +40,8 @@ try {
   const current = () => p.evaluate(() => JSON.parse(localStorage.getItem('hus120.demo.planner.v1.main')));
   const ready = async () => {
     await p.waitForSelector('body[data-ready=true]', { state: 'attached', timeout: 45000 });
-    assert.equal(await p.locator('#seed').textContent(), 'null');
-    assert.equal(await p.locator('#vehicle').textContent(), '""');
+    assert.equal(JSON.parse(await p.locator('#seed').textContent()), null);
+    assert.equal(JSON.parse(await p.locator('#vehicle').textContent()), '');
   };
   const entry = async (name) => {
     await p.goto(new URL('?test=' + name + '#' + name, base).href, { timeout: 45000 });

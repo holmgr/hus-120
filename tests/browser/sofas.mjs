@@ -5,7 +5,8 @@ import { once } from 'node:events';
 import { launchBrowser } from './launch.mjs';
 import assert from 'node:assert/strict';
 import { examples } from '../../src/sofas/sofa-examples.js';
-import { fresh } from '../../src/planner/design.js';
+import { updateLine, spending } from '../../src/planner/budget.js';
+import { changeOption, fresh } from '../../src/planner/design.js';
 
 const safari = process.argv.includes('--webkit'),
   mobile = process.argv.includes('--touch'),
@@ -67,6 +68,7 @@ try {
   const click = (s) => (mobile ? p.locator(s).first().tap() : p.locator(s).first().click());
   await p.goto(base + 'sofas.html');
   await done(p);
+  assert.equal(await p.innerText('#referenceLayout'), 'Reference layout · By window');
   assert.equal(new URL(p.url()).hash, '#window/245-closed/245-both');
   assert.equal(requested.filter((r) => r.endsWith('.webp')).length, 0);
   assert.ok(requested.every((x) => x.startsWith('sofas')));
@@ -180,6 +182,28 @@ try {
   assert.equal(withGuest.d.cfg.sofaModel, 2);
   assert.equal(withGuest.d.cfg.bjornPull, 1);
   console.log('Try, cancel, current layout, undo and guest-room settings passed');
+  await p.goto(base + 'sofas.html#window/220-both/254-closed');
+  await done(p);
+  const quoted = updateLine(changeOption(changed.d, 'upholstery', 1), 'p:sofa', {
+    state: 'buy',
+    unit: 13500,
+  });
+  await p.evaluate((data) => localStorage.setItem('hus120.demo.planner.v1.main', JSON.stringify(data)), {
+    ...changed,
+    d: quoted,
+  });
+  await action(1);
+  assert.match(await p.innerText('#dialog'), /13\D?500 kr · Want to buy/);
+  await click('#dialog .dialog-actions [data-act=close]');
+  assert.deepEqual((await design(p)).d, quoted);
+  await p.goto(base + 'sofas.html#window/220-both/254-closed');
+  await done(p);
+  await action(1);
+  await click('[data-act=tryExample]');
+  assert.equal(spending((await design(p)).d).buy, 0);
+  await click('[data-act=undo]');
+  assert.deepEqual((await design(p)).d, quoted);
+  console.log('Sofa quote warning, cancellation and Undo passed');
   if (!mobile && !safari && !flat) {
     await p.goto(base + 'sofas.html');
     await done(p);

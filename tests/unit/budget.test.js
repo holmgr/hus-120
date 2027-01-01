@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { budgetWarning } from '../../src/ui/shop.js';
 import assert from 'node:assert/strict';
 import {
   fresh,
@@ -224,4 +225,20 @@ test('A custom sofa colour is labelled as a visual estimate and never inherits a
   assert.equal(spending(changeOption(quoted, 'sofaWeave', 1)).buy, 0);
   assert.match(exportList(quoted), /26600/);
   assert.match(exportList(a), /Lincoln Kräm/);
+});
+
+test('Shared finishes warn about every affected quote and leave other decisions alone', () => {
+  const d = fresh(3);
+  const shelf = d.pieces.find((p) => p.id === 'books');
+  const extra = { ...shelf, id: 'other', r: 'study', added: true };
+  const two = { ...d, pieces: [...d.pieces, extra] };
+  const a = updateLine(two, 'p:books', { state: 'buy', unit: 2345 });
+  const b = updateLine(a, 'p:other', { state: 'own', unit: 3210 });
+  const quoted = updateLine(b, 'p:lamp', { state: 'buy', unit: 500 });
+  const warning = budgetWarning(quoted, changeOption(quoted, 'shelfFinish', 1 - quoted.cfg.shelfFinish));
+  assert.match(warning, /2\D345 kr · Want to buy/);
+  assert.match(warning, /3\D210 kr · Already owned/);
+  assert.match(warning, /2\D845 kr → 500 kr/);
+  assert.doesNotMatch(warning, /SINNERLIG/i);
+  assert.equal(budgetWarning(quoted, changeOption(quoted, 'upholstery', 1)), '');
 });

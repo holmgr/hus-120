@@ -284,7 +284,7 @@ export function cameraAlbum({
       <p>${escape(timeTitle(frame))}</p>
       <label for="frame-title">Name</label>
       <input id="frame-title" type="text" autocomplete="off" maxlength="64" required value="${escape(value)}">
-      <p class="fine">This camera stays in this browser. It remembers the framing, light and weather. Furniture follows your current design.</p>
+      <p class="fine">This camera stays in this browser. It remembers the framing, light and weather. Furniture follows your current design. Choose Save version to preserve a layout.</p>
       <div class="dialog-actions">
         ${prior ? '<button type="button" class="frame-forget">Remove</button>' : ''}
         <button type="button" class="wide secondary" data-frame-cancel>Cancel</button>

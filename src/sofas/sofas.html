@@ -20,7 +20,7 @@
   <body>
     <header id="head">
       <a class="brand studio" aria-label="Hus 120 planner"></a>
-      <div id="layouts" role="group" aria-label="Room layout"></div>
+      <div id="layouts" role="group" aria-label="Reference layouts"></div>
       <div class="tools">
         <button id="copy" aria-label="Copy comparison link">Copy link</button>
         <a class="studio button solid" id="openStudio">3D planner</a>
@@ -59,7 +59,10 @@
       </section>
       <section id="controls" aria-label="Furniture options">
         <div class="title">
-          <h1>Compare sofas</h1>
+          <div>
+            <h1>Compare sofas</h1>
+            <small id="referenceLayout"></small>
+          </div>
           <button id="swap" title="Swap A and B" aria-label="Swap A and B">
             <svg
               aria-hidden="true"

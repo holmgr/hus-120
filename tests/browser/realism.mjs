@@ -1,3 +1,4 @@
+import { revealOption } from './room-section.mjs';
 // Run the unseeded release in a disposable browser. No test hooks,
 // remote requests, credentials or changes to the hosted library.
 import { launchBrowser } from './launch.mjs';
@@ -46,13 +47,14 @@ try {
   }
   async function opt(k, i) {
     await expand();
+    await revealOption(page, `[data-opt="${k}"]`);
     await click('[data-opt="' + k + '"][data-val="' + i + '"]');
     assert.equal((await current()).d.cfg[k], i);
   }
   async function ready() {
     await page.waitForSelector('body[data-ready=true]', { state: 'attached', timeout: 45000 });
-    assert.equal(await page.locator('#seed').textContent(), 'null');
-    assert.equal(await page.locator('#vehicle').textContent(), '""');
+    assert.equal(JSON.parse(await page.locator('#seed').textContent()), null);
+    assert.equal(JSON.parse(await page.locator('#vehicle').textContent()), '');
     assert.deepEqual(problems, []);
     assert.equal(await page.locator('#viewer').getAttribute('data-mode'), flat ? 'plan' : 'walk');
   }

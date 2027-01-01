@@ -894,10 +894,12 @@ export function createViewer(canvas, design, hooks) {
     invalidate();
     hooks.position?.(body, mode, vantage);
   }
-  function setMode(next) {
+  const lastOrbit = new Map();
+  function setMode(next, area = loc) {
     const was = mode;
     if (next !== 'walk' && seated) rise();
     if (was !== next) {
+      if (was === 'doll' || was === 'exterior') lastOrbit.set(was, { ...orbit });
       cancelPhoto();
       model.finishSofa();
     }
@@ -906,8 +908,11 @@ export function createViewer(canvas, design, hooks) {
     stop();
     if (next === 'plan') return;
     model.setMode(next);
-    if ((next === 'exterior' || next === 'doll') && was !== next)
-      resetOrbit(next === 'doll' && ['garden', 'front', 'side'].includes(loc));
+    if ((next === 'exterior' || next === 'doll') && was !== next) {
+      const previous = lastOrbit.get(next);
+      if (previous) orbit = { ...previous };
+      else resetOrbit(next === 'doll' && ['garden', 'front', 'side'].includes(area), area);
+    }
     if (next === 'walk') model.openDoors(body, 0, true);
     else model.openDoors({ x: 20, z: 20 }, 0, true);
     resize();

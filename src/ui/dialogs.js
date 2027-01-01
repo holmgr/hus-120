@@ -2,10 +2,11 @@ import { clamp } from '../house/site.js';
 import { button } from './icons.js';
 export function dialogs({ dialog, popup, stopView, stopStudy }) {
   let menuOwner = null;
-  function closeMenu() {
+  function closeMenu(restoreFocus = false) {
     if (menuOwner?.hasAttribute('aria-expanded')) menuOwner.setAttribute('aria-expanded', 'false');
     stopStudy();
     popup.hidden = true;
+    if (restoreFocus) menuOwner?.focus({ preventScroll: true });
     menuOwner = null;
   }
   function menu(node, content, align = 'right') {
