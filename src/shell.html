@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#fcfcfa" />
+    <title>Hus 120 · Design studio</title>
+    <meta
+      name="description"
+      content="Explore a 90 m² Swedish house, arrange furniture and compare layouts in 3D or on the floor plan."
+    />
+    <meta property="og:title" content="Hus 120 · Interactive house planner" />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:image"
+      content="https://raw.githubusercontent.com/holmgr/hus-120/main/docs/planner.jpg"
+    />
+    <meta property="og:image:alt" content="Dollhouse view of the furnished house and terrace" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f4d40'/%3E%3Cpath fill='none' stroke='white' stroke-width='3' d='M9 29L32 12L55 29V51H9ZM21 51V30H32V51M41 51V29'/%3E%3C/svg%3E"
+    />
+    <style>
+      /*STYLES*/
+    </style>
+  </head>
+  <body>
+    <header id="top"></header>
+    <div id="workspace">
+      <main id="viewer" aria-label="Interactive house" data-mode="walk">
+        <canvas
+          id="scene"
+          tabindex="0"
+          aria-label="3D view of the house. Drag to look and click the floor to move."
+        ></canvas>
+        <div id="cursor" hidden></div>
+        <svg id="widths" aria-label="Approximate widths from the plans" hidden></svg>
+        <div id="lampMarkers" aria-label="Light switches" hidden></div>
+        <div id="links" aria-label="Nearby rooms" hidden></div>
+        <div id="plan" hidden>
+          <svg
+            id="floor"
+            xmlns="http://www.w3.org/2000/svg"
+            tabindex="0"
+            aria-label="Floor plan. Select and drag furniture, or move a selected piece with arrow keys."
+          >
+            <defs>
+              <clipPath id="homeclip"><rect /></clipPath>
+            </defs>
+            <g id="drawing"></g>
+            <g id="markers" pointer-events="none"></g>
+          </svg>
+          <div id="planTools" class="float-bar"></div>
+          <div id="planNorth"><span id="north">↑</span><strong>N</strong></div>
+          <div id="planFoot"><span id="planScale"></span><span>1 m</span></div>
+          <div id="clearanceKey" hidden>
+            <div class="bands"><span>Under 60</span><span>60–79</span><span>80+ cm</span></div>
+            <button data-act="clearRoute" id="routeText" aria-live="polite"></button>
+          </div>
+          <div id="planNote" class="scene-note"></div>
+        </div>
+        <div id="mapBox">
+          <button
+            id="mini"
+            data-act="map"
+            aria-label="Jump to a room on the map"
+            title="Select a room"
+          ></button>
+          <div id="mapPin"></div>
+        </div>
+        <svg id="editOutline" aria-hidden="true" hidden></svg>
+        <button
+          id="turnHandle"
+          aria-label="Drag to turn this piece, or press to rotate 15 degrees"
+          title="Drag to turn · press to rotate 15°"
+          hidden
+        ></button>
+        <div id="editFeedback" role="status" hidden></div>
+        <div id="sceneTools"></div>
+        <div id="editTools" hidden></div>
+        <div id="hints"></div>
+        <div id="joystick" hidden><div></div></div>
+        <div id="compareLayer" hidden></div>
+        <button id="openPanel" data-act="openPanel" hidden></button>
+        <div id="loading" role="status">
+          <div class="loader-icon"></div>
+          <strong>Hus 120</strong><span>Preparing the walkthrough…</span>
+          <div class="loading-track" aria-hidden="true"></div>
+        </div>
+      </main>
+      <aside id="panel" aria-label="Design options"></aside>
+    </div>
+    <div id="popup" hidden></div>
+    <div id="toast" role="status" hidden></div>
+    <dialog id="dialog"></dialog>
+    <input type="file" id="importCopy" accept=".html,text/html" hidden />
+    <noscript>Open this file in a browser with JavaScript enabled to explore Hus 120.</noscript>
+    <script type="application/json" id="vehicle">
+      ""
+    </script>
+    <script type="application/json" id="seed">
+      null
+    </script>
+    <!--
+/*LICENSES*/
+  -->
+    <script id="app">
+      /*APP*/
+    </script>
+  </body>
+</html>
