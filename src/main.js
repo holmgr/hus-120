@@ -2128,7 +2128,9 @@ function showExample() {
   modal(
     `<h2>Try this sofa?</h2><p>${spot}</p>
     <div class="sofa-offer"><h3>${name}</h3><span>${fit.approximate ? 'Approx. ' : ''}${fit.w} × ${fit.depth} cm</span></div>
-    <p>${detail} You can undo this change. Saved versions stay as they are.</p>${actions('Try in room', 'tryExample')}`,
+    <p>${detail} You can undo this change. Saved versions stay as they are.</p>
+    ${budgetWarning(state.d, applyExample(ex, state.d))}
+    ${actions('Try in room', 'tryExample')}`,
     'sofa-dialog',
   );
   try {

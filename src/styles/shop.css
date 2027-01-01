@@ -464,6 +464,7 @@
 .finish-note {
   margin-top: 12px;
 }
+.sofa-dialog .cost-reset,
 .review .cost-reset,
 .product-spec .cost-reset {
   background: #fff3da;
