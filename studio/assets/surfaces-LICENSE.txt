@@ -1,0 +1,77 @@
+Public surface and sky credits
+
+The original textures and sky panoramas listed below are from Poly Haven under CC0 1.0.
+https://polyhaven.com/license
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The planner uses compressed WebP textures with project-specific colour, grain and gloss. Sky panoramas use only the upper hemisphere. The linen and bouclé supply normal maps only.
+
+oak.webp  ·  Oak Veneer 05  ·  Jenelle van Heerden
+https://polyhaven.com/a/oak_veneer_05
+
+walnut.webp  ·  Walnut Veneer 02  ·  Jenelle van Heerden
+https://polyhaven.com/a/walnut_veneer_02
+
+teak.webp  ·  Teak Veneer  ·  Jenelle van Heerden
+https://polyhaven.com/a/teak_veneer
+
+bark.webp  ·  Jolcham Oak Bark 01  ·  Charlotte Baglioni
+https://polyhaven.com/a/jolcham_oak_bark_01
+
+tarmac.webp  ·  Clean Asphalt  ·  Dimitrios Savva
+https://polyhaven.com/a/clean_asphalt
+
+turf.webp  ·  Grass Ground  ·  Charlotte Baglioni
+https://polyhaven.com/a/grass_ground
+
+linen-relief.webp  ·  Rough Linen  ·  colormass, Rico Cilliers
+https://polyhaven.com/a/rough_linen
+
+wool-relief.webp  ·  Wool Boucle  ·  colormass, Rico Cilliers
+https://polyhaven.com/a/wool_boucle
+
+tarmac-relief.webp  ·  Clean Asphalt  ·  Dimitrios Savva
+https://polyhaven.com/a/clean_asphalt
+
+daylight.webp  ·  Kloofendal 38d Partly Cloudy (Pure Sky)  ·  Greg Zaal, Jarod Guest
+https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky
+
+morning.webp  ·  Evening Road 01 (Pure Sky)  ·  Jarod Guest, Sergej Majboroda
+https://polyhaven.com/a/evening_road_01_puresky
+
+sunset.webp  ·  Kloppenheim 06 (Pure Sky)  ·  Greg Zaal, Jarod Guest
+https://polyhaven.com/a/kloppenheim_06_puresky
+
+dusk.webp  ·  Qwantani Dusk 2 (Pure Sky)  ·  Greg Zaal, Jarod Guest
+https://polyhaven.com/a/qwantani_dusk_2_puresky
+
+Detailed objects from Poly Haven under CC0 1.0
+https://polyhaven.com/license
+The original glTF geometry is quantized for the walkthrough with compressed material maps. The chair uses the chosen upholstery and the basket is displayed open.
+
+succulent  ·  Potted Plant 04  ·  James Ray Cock
+https://polyhaven.com/a/potted_plant_04
+
+porcelain  ·  Ceramic Vase 01  ·  James Ray Cock
+https://polyhaven.com/a/ceramic_vase_01
+
+earthen  ·  Ceramic Vase 04  ·  James Ray Cock
+https://polyhaven.com/a/ceramic_vase_04
+
+pastry  ·  Croissant  ·  Greg Zaal, Dario Barresi
+https://polyhaven.com/a/croissant
+
+apple  ·  Food Apple 01  ·  Oliver Harries
+https://polyhaven.com/a/food_apple_01
+
+lemon  ·  Lemon  ·  Kuutti Siitonen
+https://polyhaven.com/a/lemon
+
+lounger  ·  Modern Arm Chair 01  ·  Vibrant Nordic
+https://polyhaven.com/a/modern_arm_chair_01
+
+burl  ·  Wooden Bowl 02  ·  Kuutti Siitonen
+https://polyhaven.com/a/wooden_bowl_02
+
+wicker  ·  Wicker Basket 02  ·  Kuutti Siitonen
+https://polyhaven.com/a/wicker_basket_02

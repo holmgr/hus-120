@@ -1,0 +1,19 @@
+{
+  "name": "hus-120-studio",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "db:generate": "drizzle-kit generate",
+    "build": "bash scripts/build.sh",
+    "validate": "node scripts/validate-artifact.mjs",
+    "test": "node --test studio/test/*.test.js worker/*.test.js",
+    "dev": "node scripts/local.mjs"
+  },
+  "devDependencies": {
+    "drizzle-kit": "0.31.10",
+    "drizzle-orm": "0.45.2",
+    "esbuild": "0.25.11",
+    "three": "0.179.1"
+  }
+}

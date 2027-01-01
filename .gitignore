@@ -1,0 +1,17 @@
+node_modules/
+.DS_Store
+*.log
+.env
+.env.*
+playwright-report/
+test-results/
+/.sites-runtime/
+/.wrangler/
+.dev.vars*
+/dist/server/
+/dist/.openai/
+/studio/release/
+/outputs/
+/.pnpm-store/
+
+/.openai/hosting.json
